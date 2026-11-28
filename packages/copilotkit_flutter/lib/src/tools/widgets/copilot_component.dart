@@ -15,6 +15,11 @@ import 'package:flutter/widgets.dart';
 /// [decode] (`null` while they stream in), and the call's result is `''`.
 /// The tool's description starts with [descriptionPrefix], as upstream's
 /// does, so the agent knows the tool only shows something.
+///
+/// Keep [parameters] and [decode] stable across rebuilds: a schema in a
+/// `static final` field and a tear-off such as `MyArgs.fromJson`, not an
+/// `Ack.object(...)` or a lambda written in `build`. The tool is compared by
+/// value, so new instances on each rebuild register it again every time.
 class const CopilotComponent<T>({
   /// The name the agent calls the component by.
   required final String name,
