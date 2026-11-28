@@ -125,7 +125,8 @@ class MemoriesBloc({required final MemoriesClient _client})
     emit(
       state.copyWith(
         memories: [
-          for (final memory in changes.values)
+          // Newest first, as the list shows them.
+          for (final memory in changes.values.toList().reversed)
             if (!listed.contains(memory.id) && kept(memory)) memory,
           for (final memory in memories)
             if (kept(memory)) changes[memory.id] ?? memory,
@@ -144,7 +145,7 @@ class MemoriesBloc({required final MemoriesClient _client})
   MemoriesState _applied(MemoryMetadataEvent event) {
     final memory = event.memory;
     if (event.operation == MemoryMetadataOperation.invalidated) {
-      _retiredIds.add(event.memoryId);
+      _markRetired(event.memoryId);
       return state.copyWith(
         memories: _retired(state.memories, event.memoryId),
         recalled: _without(state.recalled, event.memoryId),
@@ -223,7 +224,7 @@ class MemoriesBloc({required final MemoriesClient _client})
       if (outcome != null) _reloadChanges?[outcome.memory.id] = outcome.memory;
       // A supersede retires a memory too, so it leaves the recall as well.
       final retiredId = onRetired ?? outcome?.retiredId;
-      if (retiredId != null) _retiredIds.add(retiredId);
+      if (retiredId != null) _markRetired(retiredId);
       emit(
         state.copyWith(
           memories: outcome == null
@@ -280,20 +281,29 @@ class MemoriesBloc({required final MemoriesClient _client})
     if (!state.includeInvalidated) return _without(memories, id);
     return [
       for (final memory in memories)
-        if (memory.id == id)
-          Memory(
-            id: memory.id,
-            kind: memory.kind,
-            scope: memory.scope,
-            content: memory.content,
-            sourceThreadIds: memory.sourceThreadIds,
-            score: memory.score,
-            invalidatedAt: DateTime.now().toUtc(),
-          )
-        else
-          memory,
+        if (memory.id == id) _asRetired(memory) else memory,
     ];
   }
+
+  /// Records [id] as retired, also in the changes a reload in flight keeps,
+  /// so the reload doesn't bring back an active copy.
+  void _markRetired(String id) {
+    _retiredIds.add(id);
+    final changes = _reloadChanges;
+    final changed = changes?[id];
+    if (changes != null && changed != null) changes[id] = _asRetired(changed);
+  }
+
+  /// [memory], retired now.
+  Memory _asRetired(Memory memory) => Memory(
+    id: memory.id,
+    kind: memory.kind,
+    scope: memory.scope,
+    content: memory.content,
+    sourceThreadIds: memory.sourceThreadIds,
+    score: memory.score,
+    invalidatedAt: memory.invalidatedAt ?? DateTime.now().toUtc(),
+  );
 
   List<Memory> _withMemory(Memory memory, {String? replacing}) {
     final memories = _retired(state.memories, replacing);
