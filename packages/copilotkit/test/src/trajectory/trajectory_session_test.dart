@@ -632,6 +632,36 @@ void main() {
         });
       });
 
+      test('closes the lost client before reconnecting', () {
+        fakeAsync((async) {
+          final session = build();
+          unawaited(session.start(trajectoryId: 't1'));
+          async.flushMicrotasks();
+
+          sockets.first.addError(const PhoenixClosedException());
+          async.flushMicrotasks();
+
+          verify(channels.first.close).called(1);
+          async.elapse(const Duration(seconds: 1));
+          expect(session.isCapturing, isTrue);
+        });
+      });
+
+      test('keeps the connection over a frame it cannot read', () {
+        fakeAsync((async) {
+          final session = build();
+          unawaited(session.start(trajectoryId: 't1'));
+          async.flushMicrotasks();
+
+          sockets.first.addError(const FormatException('bad frame'));
+          async.elapse(const Duration(seconds: 2));
+
+          expect(session.isCapturing, isTrue);
+          expect(channels, hasLength(1));
+          expect(errors, isEmpty);
+        });
+      });
+
       test('treats a socket that ends without an error as lost', () {
         fakeAsync((async) {
           final session = build();

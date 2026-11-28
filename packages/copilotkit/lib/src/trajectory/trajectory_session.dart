@@ -233,7 +233,19 @@ class TrajectorySession({
     // Listen before opening: early frames are lost otherwise.
     channel.events.listen(
       (_) {},
-      onError: (Object error) => _onLost(channel, generation),
+      onError: (Object error) {
+        // A frame that can't be decoded leaves the socket open: log it, and
+        // keep the connection.
+        if (error is FormatException) {
+          developer.log(
+            'Ignored a trajectory frame that cannot be read: $error',
+            name: 'copilotkit.trajectory',
+            level: 900, // WARNING
+          );
+          return;
+        }
+        _onLost(channel, generation);
+      },
       onDone: () => _onLost(channel, generation),
     );
     try {
@@ -274,6 +286,8 @@ class TrajectorySession({
     if (!_ready) return;
     _ready = false;
     _channel = null;
+    // The lost client may still hold its socket and heartbeat.
+    unawaited(channel.close());
     _timer?.cancel();
     _timer = null;
     _dropped += _queue.length;
