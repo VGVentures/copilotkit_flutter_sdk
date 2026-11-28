@@ -29,10 +29,71 @@ export function stateOf(state: unknown): Record<string, unknown> {
     : {};
 }
 
+/** A piece of the model's stream, as far as the document agent reads it. */
+export type StreamPart =
+  | { type: "text-delta"; text: string }
+  | { type: "error"; error: unknown }
+  | { type: string };
+
+/**
+ * The messages of a thread without the agent's own [doneReply] turns. The
+ * model sees the current document in the system prompt, and those fixed
+ * replies would otherwise read as examples of what to answer.
+ */
+export function withoutDoneReplies<T extends { role: string; content?: unknown }>(
+  messages: T[],
+): T[] {
+  return messages.filter(
+    (message) => !(message.role === "assistant" && message.content === doneReply),
+  );
+}
+
+/**
+ * The AG-UI events for a stream whose text is the new document: a
+ * STATE_SNAPSHOT of the document so far on each piece, then [doneReply].
+ *
+ * When the stream fails or is aborted partway, it sends a snapshot of
+ * [base], the state before the turn, and rethrows, so the user's document
+ * isn't left as a truncated fragment.
+ */
+export async function* documentEvents(
+  stream: AsyncIterable<StreamPart>,
+  base: Record<string, unknown>,
+): AsyncIterable<BaseEvent> {
+  let document = "";
+  try {
+    for await (const part of stream) {
+      if (part.type === "error") throw (part as { error: unknown }).error;
+      if (part.type !== "text-delta") continue;
+      const text = (part as { text: string }).text;
+      if (text.length === 0) continue;
+      document += text;
+      yield {
+        type: EventType.STATE_SNAPSHOT,
+        snapshot: { ...base, document },
+      } as BaseEvent;
+    }
+  } catch (error) {
+    yield { type: EventType.STATE_SNAPSHOT, snapshot: base } as BaseEvent;
+    throw error;
+  }
+  const messageId = randomUUID();
+  yield {
+    type: EventType.TEXT_MESSAGE_START,
+    messageId,
+    role: "assistant",
+  } as BaseEvent;
+  yield {
+    type: EventType.TEXT_MESSAGE_CONTENT,
+    messageId,
+    delta: doneReply,
+  } as BaseEvent;
+  yield { type: EventType.TEXT_MESSAGE_END, messageId } as BaseEvent;
+}
+
 /**
  * Creates the document agent on [model]. The model's text is the new
- * document: each piece is sent as a STATE_SNAPSHOT of the document so far,
- * and the agent then says [doneReply] in the chat.
+ * document, streamed as STATE_SNAPSHOTs by [documentEvents].
  *
  * A text stream is used instead of a tool's arguments because not every
  * provider streams tool arguments (Gemini sends them in one piece).
@@ -40,38 +101,18 @@ export function stateOf(state: unknown): Record<string, unknown> {
 export function documentAgent(model: string): BuiltInAgent {
   return new BuiltInAgent({
     type: "custom",
-    factory: async function* (ctx): AsyncIterable<BaseEvent> {
+    factory: (ctx): AsyncIterable<BaseEvent> => {
       const base = stateOf(ctx.input.state);
-      const current =
-        typeof base.document === "string" ? base.document : "";
+      const current = typeof base.document === "string" ? base.document : "";
       const result = streamText({
         model: resolveModel(model),
         system: documentPrompt(current),
-        messages: convertMessagesToVercelAISDKMessages(ctx.input.messages),
+        messages: convertMessagesToVercelAISDKMessages(
+          withoutDoneReplies(ctx.input.messages),
+        ),
         abortSignal: ctx.abortSignal,
       });
-      let document = "";
-      for await (const part of result.fullStream) {
-        if (part.type === "error") throw part.error;
-        if (part.type !== "text-delta" || part.text.length === 0) continue;
-        document += part.text;
-        yield {
-          type: EventType.STATE_SNAPSHOT,
-          snapshot: { ...base, document },
-        } as BaseEvent;
-      }
-      const messageId = randomUUID();
-      yield {
-        type: EventType.TEXT_MESSAGE_START,
-        messageId,
-        role: "assistant",
-      } as BaseEvent;
-      yield {
-        type: EventType.TEXT_MESSAGE_CONTENT,
-        messageId,
-        delta: doneReply,
-      } as BaseEvent;
-      yield { type: EventType.TEXT_MESSAGE_END, messageId } as BaseEvent;
+      return documentEvents(result.fullStream, base);
     },
   });
 }
