@@ -130,7 +130,7 @@ package:copilotkit/copilotkit.dart:
     save (method: Future<MemoryMutationOutcome> Function(NewMemory))
     subscribe (method: Future<MemoryChannelCredentials> Function())
     supersede (method: Future<MemoryMutationOutcome> Function(String, NewMemory))
-    watch (method: Stream<MemoryMetadataEvent> Function({void Function()? onConnected}))
+    watch (method: Stream<MemoryMetadataEvent> Function({void Function()? onConnected, void Function()? onDisconnected}))
   Memory (class extends Equatable):
     new (const constructor: Memory Function({required String content, required String id, DateTime? invalidatedAt, required MemoryKind kind, required MemoryScope scope, double? score, required List<String> sourceThreadIds}))
     fromJson (constructor: Memory Function(Map<String, Object?>))

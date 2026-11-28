@@ -46,8 +46,12 @@ void main() {
 
     setUp(() {
       client = _MockMemoriesClient();
-      when(() => client.watch(onConnected: any(named: 'onConnected')))
-          .thenAnswer((_) => const Stream.empty());
+      when(
+        () => client.watch(
+          onConnected: any(named: 'onConnected'),
+          onDisconnected: any(named: 'onDisconnected'),
+        ),
+      ).thenAnswer((_) => const Stream.empty());
     });
 
     MemoriesBloc buildBloc() => MemoriesBloc(client: client);
@@ -553,6 +557,7 @@ void main() {
     group('live memories', () {
       late StreamController<MemoryMetadataEvent> live;
       late void Function() connect;
+      late void Function() disconnect;
       final at = DateTime.utc(2026, 11, 25);
 
       MemoryMetadataEvent change(
@@ -573,9 +578,14 @@ void main() {
               client.list(includeInvalidated: any(named: 'includeInvalidated')),
         ).thenAnswer((_) async => [_tea, _seats]);
         when(
-          () => client.watch(onConnected: any(named: 'onConnected')),
+          () => client.watch(
+            onConnected: any(named: 'onConnected'),
+            onDisconnected: any(named: 'onDisconnected'),
+          ),
         ).thenAnswer((invocation) {
           connect = invocation.namedArguments[#onConnected]! as void Function();
+          disconnect =
+              invocation.namedArguments[#onDisconnected]! as void Function();
           return live.stream;
         });
       });
@@ -608,6 +618,85 @@ void main() {
         expect(bloc.state.realtimeStatus, MemoryRealtimeStatus.connected);
         await bloc.close();
         expect(live.hasListener, isFalse);
+      });
+
+      test('is connecting again while the channel reconnects', () async {
+        final bloc = await following();
+        connect();
+        await pumpEventQueue();
+
+        disconnect();
+        await pumpEventQueue();
+        expect(bloc.state.realtimeStatus, MemoryRealtimeStatus.connecting);
+
+        connect();
+        await pumpEventQueue();
+        expect(bloc.state.realtimeStatus, MemoryRealtimeStatus.connected);
+        await bloc.close();
+      });
+
+      test(
+        'reloads the list on each join, keeping retired memories out',
+        () async {
+          final bloc = await following();
+          await after(bloc, [
+            change(MemoryMetadataOperation.invalidated, 'm1'),
+          ]);
+          // Saved while the channel was down, and a stale copy of m1.
+          when(
+            () => client.list(
+              includeInvalidated: any(named: 'includeInvalidated'),
+            ),
+          ).thenAnswer((_) async => [_coffee, _tea, _seats]);
+
+          connect();
+          await pumpEventQueue();
+
+          expect(bloc.state.memories, [_coffee, _seats]);
+          await bloc.close();
+        },
+      );
+
+      test('keeps the list when the reload fails', () async {
+        final bloc = await following();
+        when(
+          () =>
+              client.list(includeInvalidated: any(named: 'includeInvalidated')),
+        ).thenThrow(_failure);
+
+        connect();
+        await pumpEventQueue();
+
+        expect(bloc.state.memories, [_tea, _seats]);
+        expect(bloc.state.error, isNull);
+        await bloc.close();
+      });
+
+      test('ignores a reload that ends after a new request', () async {
+        final reload = Completer<List<Memory>>();
+        final bloc = await following();
+        when(
+          () =>
+              client.list(includeInvalidated: any(named: 'includeInvalidated')),
+        ).thenAnswer((_) => reload.future);
+        connect();
+        await pumpEventQueue();
+        final stale = disconnect;
+
+        live = StreamController<MemoryMetadataEvent>();
+        when(
+          () =>
+              client.list(includeInvalidated: any(named: 'includeInvalidated')),
+        ).thenAnswer((_) async => [_seats]);
+        bloc.add(const MemoriesRequested());
+        await pumpEventQueue();
+        reload.complete([_coffee]);
+        stale();
+        await pumpEventQueue();
+
+        expect(bloc.state.memories, [_seats]);
+        expect(bloc.state.realtimeStatus, MemoryRealtimeStatus.connecting);
+        await bloc.close();
       });
 
       test('adds a created memory first, once', () async {
@@ -753,7 +842,12 @@ void main() {
         final bloc = await following();
 
         expect(bloc.state.realtimeStatus, MemoryRealtimeStatus.unavailable);
-        verifyNever(() => client.watch(onConnected: any(named: 'onConnected')));
+        verifyNever(
+          () => client.watch(
+            onConnected: any(named: 'onConnected'),
+            onDisconnected: any(named: 'onDisconnected'),
+          ),
+        );
         await bloc.close();
       });
     });
