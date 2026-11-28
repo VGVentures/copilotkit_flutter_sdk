@@ -254,8 +254,9 @@ runtime whose project has trajectories. The app then captures a trajectory:
 screen changes, and taps on **Approve** and **Reject** in approval cards.
 
 - Open the memories and come back, then approve an action. In the
-  Intelligence dashboard, the trajectory has `navigation` events and a
-  `click` with the approval call's thread and tool.
+  Intelligence dashboard, the trajectory has `navigation` events from `/` to
+  `/memories` and back, and a `click` with the approval call's thread and
+  tool. The first screen, shown before the capture joins, isn't recorded.
 - Without the define, nothing is captured.
 
 ### Human in the loop

@@ -9,7 +9,9 @@ import 'package:flutter/widgets.dart';
 /// `click` trajectory event while the nearest `CopilotKit` captures one:
 /// the Flutter version of the web's `data-copilotkit-action`.
 ///
-/// It listens to the raw pointer, so [child] handles the tap as usual. The
+/// It listens to the raw pointer, so [child] handles the tap as usual: a tap
+/// on a disabled child is still recorded, while a drag, a long press or a
+/// second finger is not. The
 /// event is `{target: {tag: 'CopilotAction', action: name, input:
 /// 'pointer'}, route}`. Inside a [ToolCallWidget] it also has the call's
 /// `toolCallId`, `toolName` and `toolStatus`, and below a
@@ -31,13 +33,25 @@ class const CopilotAction({
 }
 
 class _CopilotActionState extends State<CopilotAction> {
-  Offset? _down;
+  /// The first pointer down on the control, and where and when it went down;
+  /// other pointers are ignored until it is up.
+  PointerDownEvent? _down;
+
+  void _onDown(PointerDownEvent event) => _down ??= event;
+
+  void _onCancel(PointerCancelEvent event) {
+    if (event.pointer == _down?.pointer) _down = null;
+  }
 
   void _onUp(PointerUpEvent event) {
     final down = _down;
+    if (down == null || event.pointer != down.pointer) return;
     _down = null;
-    // A drag or a scroll is not a tap.
-    if (down == null || (event.position - down).distance > kTouchSlop) return;
+    // A drag, a scroll or a long press is not a tap.
+    if ((event.position - down.position).distance > kTouchSlop ||
+        event.timeStamp - down.timeStamp > kLongPressTimeout) {
+      return;
+    }
     final client = CopilotKit.maybeRead(context);
     if (client == null) return;
     final call = ToolCallWidget.maybeCallOf(context);
@@ -63,9 +77,9 @@ class _CopilotActionState extends State<CopilotAction> {
 
   @override
   Widget build(BuildContext context) => Listener(
-    onPointerDown: (event) => _down = event.position,
+    onPointerDown: _onDown,
     onPointerUp: _onUp,
-    onPointerCancel: (_) => _down = null,
+    onPointerCancel: _onCancel,
     child: widget.child,
   );
 }

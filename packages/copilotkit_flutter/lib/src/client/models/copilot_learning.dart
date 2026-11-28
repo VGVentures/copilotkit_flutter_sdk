@@ -6,7 +6,8 @@ import 'package:equatable/equatable.dart';
 /// controls marked with `CopilotAction` they tap, plus the app's own events.
 /// It records no text the user types. Ask for the user's consent first.
 class const CopilotLearning({
-  /// The trajectory to capture, a UUID, or `null` for a new one.
+  /// The trajectory to capture, a UUID, or `null` for a new one. A change
+  /// to the configuration stops the trajectory and starts the new one.
   final String? trajectoryId,
 }) extends Equatable {
   /// Creates the learning configuration.

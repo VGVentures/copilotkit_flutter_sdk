@@ -180,6 +180,57 @@ void main() {
         expect(methods(), ['startTrajectory', 'stopTrajectory']);
       });
 
+      testWidgets('moves the capture to a new client', (tester) async {
+        final other = RecordingClient();
+        await tester.pumpWidget(kit(learning: const CopilotLearning()));
+
+        await tester.pumpWidget(
+          CopilotKit.value(
+            client: other,
+            learning: const CopilotLearning(),
+            child: const SizedBox(),
+          ),
+        );
+        await tester.pumpWidget(const SizedBox());
+
+        expect(methods(), ['startTrajectory', 'stopTrajectory']);
+        expect(other.calls.map((call) => call.method), [
+          'startTrajectory',
+          'stopTrajectory',
+        ]);
+      });
+
+      testWidgets('restarts the capture when the configuration changes', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          kit(learning: const CopilotLearning(trajectoryId: 't1')),
+        );
+
+        await tester.pumpWidget(kit(learning: const CopilotLearning()));
+
+        expect(client.calls, const [
+          ClientCall('startTrajectory', ['t1']),
+          ClientCall('stopTrajectory', []),
+          ClientCall('startTrajectory', [null]),
+        ]);
+      });
+
+      testWidgets('does not start after it is disposed', (tester) async {
+        await tester.pumpWidget(kit(learning: const CopilotLearning()));
+        await tester.pumpWidget(
+          kit(learning: const CopilotLearning(trajectoryId: 't2')),
+        );
+        // Disposed before the stop completes and the new start would run.
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump();
+
+        expect(
+          client.calls.where((call) => call.method == 'startTrajectory'),
+          hasLength(2),
+        );
+      });
+
       testWidgets('captures nothing without learning', (tester) async {
         await tester.pumpWidget(kit());
         await tester.pumpWidget(const SizedBox());

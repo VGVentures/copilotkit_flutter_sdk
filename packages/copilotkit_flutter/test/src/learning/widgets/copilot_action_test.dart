@@ -1,4 +1,5 @@
 import 'package:copilotkit_flutter/copilotkit_flutter.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -120,6 +121,73 @@ void main() {
       await gesture.cancel();
 
       expect(clicks(), isEmpty);
+    });
+
+    testWidgets('records nothing for a long press', (tester) async {
+      await tester.pumpWidget(
+        CopilotKit.value(
+          client: client,
+          child: MaterialApp(
+            home: Scaffold(body: Center(child: button())),
+          ),
+        ),
+      );
+      final center = tester.getCenter(find.text('Approve'));
+      final pointer = TestPointer();
+
+      await tester.sendEventToBinding(pointer.down(center));
+      await tester.sendEventToBinding(
+        pointer.up(timeStamp: kLongPressTimeout + const Duration(seconds: 1)),
+      );
+
+      expect(clicks(), isEmpty);
+    });
+
+    testWidgets('records one click for the first of two fingers', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        CopilotKit.value(
+          client: client,
+          child: MaterialApp(
+            home: Scaffold(body: Center(child: button())),
+          ),
+        ),
+      );
+      final center = tester.getCenter(find.text('Approve'));
+      final first = TestPointer();
+      final second = TestPointer(2);
+
+      await tester.sendEventToBinding(first.down(center));
+      await tester.sendEventToBinding(
+        second.down(center + const Offset(40, 0)),
+      );
+      await tester.sendEventToBinding(second.up());
+      expect(clicks(), isEmpty);
+      await tester.sendEventToBinding(first.up());
+
+      expect(clicks(), hasLength(1));
+    });
+
+    testWidgets('ignores the cancel of another finger', (tester) async {
+      await tester.pumpWidget(
+        CopilotKit.value(
+          client: client,
+          child: MaterialApp(
+            home: Scaffold(body: Center(child: button())),
+          ),
+        ),
+      );
+      final center = tester.getCenter(find.text('Approve'));
+      final first = TestPointer();
+      final second = TestPointer(2);
+
+      await tester.sendEventToBinding(first.down(center));
+      await tester.sendEventToBinding(second.down(center));
+      await tester.sendEventToBinding(second.cancel());
+      await tester.sendEventToBinding(first.up());
+
+      expect(clicks(), hasLength(1));
     });
 
     testWidgets('records nothing without a CopilotKit', (tester) async {

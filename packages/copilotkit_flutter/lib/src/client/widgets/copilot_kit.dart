@@ -92,6 +92,9 @@ class _CopilotKitState extends State<CopilotKit> {
         onError: widget._onError,
       ));
 
+  /// The client capturing for this widget's `learning`, or `null`.
+  CopilotKitClient? _capturing;
+
   @override
   void initState() {
     super.initState();
@@ -101,28 +104,33 @@ class _CopilotKitState extends State<CopilotKit> {
   @override
   void didUpdateWidget(CopilotKit oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.learning == oldWidget.learning) return;
-    if (widget.learning == null) {
-      unawaited(_client.stopTrajectory());
-    } else {
-      _startLearning();
-    }
+    final capturing = _capturing;
+    final clientChanged = capturing != null && capturing != _client;
+    if (!clientChanged && widget.learning == oldWidget.learning) return;
+    // Stop first, then start: starting without an id would otherwise keep
+    // the trajectory that is running, and a new client must not leave the
+    // old one capturing.
+    _capturing = null;
+    final stopping = capturing?.stopTrajectory() ?? Future<void>.value();
+    unawaited(stopping.then((_) => mounted ? _startLearning() : null));
   }
 
   void _startLearning() {
     final learning = widget.learning;
     if (learning == null) return;
-    unawaited(_client.startTrajectory(trajectoryId: learning.trajectoryId));
+    final client = _capturing = _client;
+    unawaited(client.startTrajectory(trajectoryId: learning.trajectoryId));
   }
 
   @override
   void dispose() {
     final client = _ownedClient;
+    final capturing = _capturing;
     if (client != null) {
       // Closing the client stops the capture too.
       unawaited(client.close());
-    } else if (widget.learning != null) {
-      unawaited(_client.stopTrajectory());
+    } else if (capturing != null) {
+      unawaited(capturing.stopTrajectory());
     }
     super.dispose();
   }

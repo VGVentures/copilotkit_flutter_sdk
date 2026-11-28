@@ -9,7 +9,9 @@ import 'package:flutter/widgets.dart';
 /// below a `CopilotKit` with `learning` set. Each event is
 /// `{from, to, navigationType}`, where the routes are their
 /// `RouteSettings.name` and the type is `push`, `replace` or `traverse` (a
-/// pop). Routes without a name are sent as `null`.
+/// pop). Routes without a name are sent as `null`, so give the app's routes
+/// names. Like every event, navigation is captured only once the trajectory
+/// has joined: the initial route, pushed before the join, is usually lost.
 class CopilotNavigatorObserver extends NavigatorObserver {
   /// Creates an observer that records to `client`, or to the
   /// client of the `CopilotKit` above the navigator when it is `null`.
