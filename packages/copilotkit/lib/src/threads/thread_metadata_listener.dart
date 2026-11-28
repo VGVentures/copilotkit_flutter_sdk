@@ -11,8 +11,9 @@ import 'package:phoenix_channels_client/phoenix_channels_client.dart';
 /// Follows the user's thread metadata channel on the runtime's real-time
 /// service, `user_meta:<joinCode>`, and streams its `thread_metadata` events.
 ///
-/// Every socket asks for a fresh join token. A socket that drops is opened
-/// again after a growing delay. After `maxFailures` failures in a row, with no
+/// Every socket asks for a fresh join token. A socket that drops, or a
+/// channel the server ends with `phx_close` or `phx_error`, is opened again
+/// after a growing delay. After `maxFailures` failures in a row, with no
 /// join in between, it gives up: [events] emits a [ThreadsException] with
 /// [ThreadsErrorCode.realtimeUnavailable] and ends.
 ///
@@ -62,7 +63,22 @@ class ThreadMetadataListener({
           });
           // Listen before opening: early frames are lost otherwise.
           current.events.listen(
-            (event) => _onEvent(event, controller),
+            (event) {
+              // The server ended the channel but kept the socket: treat it
+              // like a dropped socket, so the loop rejoins with a new token.
+              if (event.topic == 'user_meta:$_joinCode' &&
+                  (event.event == 'phx_close' || event.event == 'phx_error')) {
+                if (!dropped.isCompleted) {
+                  dropped.complete(
+                    PhoenixClosedException(
+                      reason: 'The server sent ${event.event}.',
+                    ),
+                  );
+                }
+                return;
+              }
+              _onEvent(event, controller);
+            },
             onError: (Object error) {
               if (!dropped.isCompleted) dropped.complete(error);
             },
