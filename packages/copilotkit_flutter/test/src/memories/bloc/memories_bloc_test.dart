@@ -695,7 +695,29 @@ void main() {
         reload.complete([_tea, _seats]);
         await pumpEventQueue();
 
-        expect(bloc.state.memories, [_coffee, _saved, _tea, _aisle]);
+        expect(bloc.state.memories, [_saved, _coffee, _tea, _aisle]);
+        await bloc.close();
+      });
+
+      test('keeps a memory retired during the reload retired', () async {
+        final reload = Completer<List<Memory>>();
+        final bloc = await following(includeInvalidated: true);
+        when(
+          () =>
+              client.list(includeInvalidated: any(named: 'includeInvalidated')),
+        ).thenAnswer((_) => reload.future);
+        connect();
+        await pumpEventQueue();
+
+        await after(bloc, [
+          change(MemoryMetadataOperation.created, 'm3', _coffee),
+          change(MemoryMetadataOperation.invalidated, 'm3'),
+        ]);
+        reload.complete([_tea, _seats]);
+        await pumpEventQueue();
+
+        final coffee = bloc.state.memories.firstWhere((m) => m.id == 'm3');
+        expect(coffee.isRetired, isTrue);
         await bloc.close();
       });
 
