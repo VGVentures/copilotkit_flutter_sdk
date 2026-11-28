@@ -627,6 +627,83 @@ void main() {
         });
       });
 
+      test('keeps the dropped count across failed reconnect attempts', () {
+        fakeAsync((async) {
+          final session = build();
+          unawaited(session.start(trajectoryId: 't1'));
+          async
+            ..flushMicrotasks()
+            ..run((_) => session.emit('queued', null));
+          var calls = 0;
+          when(() => client.connect(any())).thenAnswer((_) async {
+            if (++calls == 1) {
+              throw const TrajectoryException(
+                code: 'CONNECTION_FAILED',
+                message: 'down',
+                isRetryable: true,
+              );
+            }
+            return _grant;
+          });
+
+          sockets.first.addError(const PhoenixClosedException());
+          async.flushMicrotasks();
+          session.emit('meanwhile', null);
+          // The first attempt fails, the second joins.
+          async.elapse(const Duration(seconds: 1));
+          session.emit('also meanwhile', null);
+          async.elapse(const Duration(seconds: 1));
+
+          expect(session.isCapturing, isTrue);
+          expect(batches.single, {'events': <Object?>[], 'dropped': 3});
+        });
+      });
+
+      test('ends the capture on a known join refusal while reconnecting', () {
+        fakeAsync((async) {
+          final session = build();
+          unawaited(session.start(trajectoryId: 't1'));
+          async.flushMicrotasks();
+          onJoin = () async => throw const PhoenixReplyException(
+            status: 'error',
+            response: {'reason': 'entitlement_unavailable'},
+          );
+
+          sockets.first.addError(const PhoenixClosedException());
+          async.elapse(const Duration(seconds: 30));
+
+          expect(codes(), [
+            'CONNECTION_LOST',
+            'TRAJECTORIES_ENTITLEMENT_UNAVAILABLE',
+          ]);
+          expect(session.trajectoryId, isNull);
+          verify(() => client.connect('t1')).called(2);
+        });
+      });
+
+      test('retries an unknown join refusal while reconnecting', () {
+        fakeAsync((async) {
+          final session = build();
+          unawaited(session.start(trajectoryId: 't1'));
+          async.flushMicrotasks();
+          var joins = 0;
+          onJoin = () async {
+            if (++joins == 1) {
+              throw const PhoenixReplyException(
+                status: 'error',
+                response: {'reason': 'odd'},
+              );
+            }
+          };
+
+          sockets.first.addError(const PhoenixClosedException());
+          async.elapse(const Duration(seconds: 5));
+
+          expect(codes(), ['CONNECTION_LOST', 'JOIN_FAILED']);
+          expect(session.isCapturing, isTrue);
+        });
+      });
+
       test('ends the capture on a refusal while reconnecting', () {
         fakeAsync((async) {
           final session = build();

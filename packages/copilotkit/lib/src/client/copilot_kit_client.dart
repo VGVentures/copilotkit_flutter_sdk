@@ -303,7 +303,8 @@ class CopilotKitClient({
   Future<bool> runAgent(String agentId, {Message? message}) {
     final agent = this.agent(agentId);
     // A capture links each thread it sees run, once.
-    _trajectory.linkThread(agent.state.threadId);
+    // No session is created for a client that never captures.
+    _trajectorySession?.linkThread(agent.state.threadId);
     return _runner.run(agent, message: message);
   }
 
@@ -323,8 +324,9 @@ class CopilotKitClient({
   /// `deal.approved` with `{'dealId': 'd-1'}`.
   ///
   /// [value] must be JSON. Names of [TrajectoryBuiltInEvent]s, empty names
-  /// and names over 200 characters are refused with `INVALID_EVENT`. Does
-  /// nothing while no trajectory is being captured.
+  /// and names over 200 characters are refused with `INVALID_EVENT`, even
+  /// while no trajectory is being captured. Otherwise it does nothing while
+  /// no trajectory is being captured.
   void emitTrajectoryEvent(String name, Object? value) =>
       _trajectory.emit(name, value);
 
@@ -339,7 +341,7 @@ class CopilotKitClient({
   Future<void> stopTrajectory() => _trajectory.stop();
 
   /// The trajectory being captured or started, or `null`.
-  String? get trajectoryId => _trajectory.trajectoryId;
+  String? get trajectoryId => _trajectorySession?.trajectoryId;
 
   /// Stops the turn of the agent [agentId], if it is running.
   Future<void> stopAgent(String agentId) async {
