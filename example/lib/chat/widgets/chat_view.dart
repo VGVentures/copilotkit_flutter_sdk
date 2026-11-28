@@ -32,6 +32,8 @@ class const ChatView({
             icon: const Icon(Icons.edit_document),
             onPressed: () => Navigator.of(context).push<void>(
               MaterialPageRoute(
+                // Named, so learning capture records which screen opened.
+                settings: const RouteSettings(name: '/document'),
                 builder: (_) => DocumentPage(client: CopilotKit.of(context)),
               ),
             ),
@@ -42,6 +44,7 @@ class const ChatView({
             icon: const Icon(Icons.psychology_outlined),
             onPressed: () => Navigator.of(context).push<void>(
               MaterialPageRoute(
+                settings: const RouteSettings(name: '/memories'),
                 builder: (_) =>
                     MemoriesPage(client: CopilotKit.of(context).memories),
               ),
@@ -83,6 +86,7 @@ class const ChatView({
     final agentId = agent.agentId;
     final selected = await Navigator.of(context).push<String>(
       MaterialPageRoute(
+        settings: const RouteSettings(name: '/threads'),
         builder: (_) => ThreadsPage(
           client: client,
           agentId: agentId,
