@@ -24,6 +24,7 @@ void main() {
     late List<Duration> delays;
     late int tokens;
     late Future<void> Function(_MockChannel channel) onJoin;
+    late DateTime now;
 
     _MockChannel newChannel(Uri url, Map<String, String> given) {
       expect(url, _socketUrl);
@@ -57,6 +58,7 @@ void main() {
         delays.add(Duration(milliseconds: failures));
         return Duration.zero;
       },
+      clock: () => now,
     );
 
     setUp(() {
@@ -66,6 +68,7 @@ void main() {
       delays = [];
       tokens = 0;
       onJoin = (_) async {};
+      now = DateTime.utc(2026);
     });
 
     test('joins the user channel with a fresh token', () async {
@@ -247,7 +250,9 @@ void main() {
       final subscription = build(maxFailures: 2).events.listen((_) {});
       await pumpEventQueue();
 
-      // A failure, a join, then a drop: one failure in a row each time.
+      // A failure, then a join that lasts, then a drop: one failure in a
+      // row each time.
+      now = now.add(const Duration(seconds: 5));
       frames[1].addError(const PhoenixClosedException());
       await pumpEventQueue();
 
@@ -283,22 +288,56 @@ void main() {
       expect(channels, isEmpty);
     });
 
-    test('waits longer after each failure by default', () async {
-      // Nothing listens on port 1, so every socket fails to open.
-      final listener = ThreadMetadataListener(
-        socketUrl: Uri.parse('ws://127.0.0.1:1/client'),
-        joinCode: 'code-1',
-        joinToken: () async => 'token',
-        maxFailures: 2,
+    test('keeps backing off when each join drops at once', () async {
+      final done = Completer<void>();
+      Object? error;
+      // Every socket joins, then the server closes it in the same tick.
+      onJoin = (channel) async {
+        final socket = frames[channels.indexOf(channel)];
+        scheduleMicrotask(
+          () => socket.addError(const PhoenixClosedException()),
+        );
+      };
+
+      build(maxFailures: 3).events.listen(
+        (_) {},
+        onError: (Object e) => error = e,
+        onDone: done.complete,
       );
-      final watch = Stopwatch()..start();
+      await done.future;
 
-      await expectLater(listener.events, emitsError(isA<ThreadsException>()));
+      expect(channels, hasLength(3));
+      expect(delays, [
+        const Duration(milliseconds: 1),
+        const Duration(milliseconds: 2),
+      ]);
+      expect(error, isA<ThreadsException>());
+    });
 
-      // One wait of 100 ms between the two failures.
+    test('waits longer after each failure by default', () {
       expect(
-        watch.elapsed,
-        greaterThanOrEqualTo(const Duration(milliseconds: 90)),
+        [1, 2, 3, 4, 8, 20].map(ThreadMetadataListener.defaultRetryDelay),
+        const [
+          Duration(milliseconds: 100),
+          Duration(milliseconds: 200),
+          Duration(milliseconds: 400),
+          Duration(milliseconds: 800),
+          Duration(seconds: 10),
+          Duration(seconds: 10),
+        ],
+      );
+    });
+
+    test('creates a Phoenix client for the socket by default', () {
+      final client = ThreadMetadataListener.defaultChannelFactory(_socketUrl, {
+        'join_token': 't',
+      });
+
+      expect(client, isA<PhoenixChannelsClient>());
+      ThreadMetadataListener(
+        socketUrl: _socketUrl,
+        joinCode: 'code-1',
+        joinToken: () async => 't',
       );
     });
   });
