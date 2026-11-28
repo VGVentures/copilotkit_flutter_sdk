@@ -7,6 +7,7 @@ import 'package:copilotkit/src/memories/models/memory_channel_credentials.dart';
 import 'package:copilotkit/src/memories/models/memory_error_code.dart';
 import 'package:copilotkit/src/memories/models/memory_exception.dart';
 import 'package:copilotkit/src/memories/models/memory_metadata_event.dart';
+import 'package:meta/meta.dart';
 import 'package:phoenix_channels_client/phoenix_channels_client.dart';
 
 /// Follows the memory channels the runtime grants, on its real-time service,
@@ -15,11 +16,15 @@ import 'package:phoenix_channels_client/phoenix_channels_client.dart';
 /// The primary channel is the user's, or the project's when only the project
 /// is granted. It decides the connection: `onConnected` is called each time
 /// it joins, a primary socket that drops is opened again after a growing
-/// delay with fresh credentials, and after `maxFailures` failures in a row,
-/// with no join in between, [events] emits a [MemoryException] with
-/// [MemoryErrorCode.realtimeUnavailable] and ends. The project's channel,
-/// when both are granted, is followed on its own socket as a bonus: a
-/// failure there is logged and changes nothing else.
+/// delay with fresh credentials, and after `maxFailures` failures in a row
+/// [events] emits a [MemoryException] with
+/// [MemoryErrorCode.realtimeUnavailable] and ends. The server ending the
+/// primary channel (`phx_close`, `phx_error`) counts as a drop, and
+/// `onDisconnected` is called on every drop after a join. A connection only
+/// resets the failure count once it stayed joined for `stableAfter`, so a
+/// socket that joins and drops at once backs off instead of looping. The
+/// project's channel, when both are granted, is followed on its own socket
+/// as a bonus: a failure there is logged and changes nothing else.
 ///
 /// The service may push the same event more than once, so apply events in a
 /// way that repeating one changes nothing.
@@ -27,25 +32,29 @@ class MemoryChannelListener({
   required final Uri _socketUrl,
   required final Future<MemoryChannelCredentials> Function() _credentials,
   final void Function()? _onConnected,
+  final void Function()? _onDisconnected,
   PhoenixChannelsClient Function(Uri socketUrl, Map<String, String> params)?
   channelFactory,
   final int _maxFailures = 5,
   Duration Function(int failures)? retryDelay,
+  final Duration _stableAfter = const Duration(seconds: 5),
+  DateTime Function()? clock,
 }) {
   /// Creates a listener for the channels `credentials` grants, on the socket
   /// at `socketUrl`.
   ///
   /// `retryDelay` gives the wait before the next attempt after that many
   /// failures in a row: from 100 ms, doubling, up to 10 seconds by default.
-  /// `channelFactory` creates the Phoenix client of each socket.
+  /// `channelFactory` creates the Phoenix client of each socket. `clock`
+  /// tells the time, to measure how long a connection stayed up.
   this;
 
   final PhoenixChannelsClient Function(Uri, Map<String, String>)
-  _channelFactory =
-      channelFactory ??
-      ((url, params) => PhoenixChannelsClient(clientUrl: url, params: params));
+  _channelFactory = channelFactory ?? defaultChannelFactory;
 
-  final Duration Function(int) _retryDelay = retryDelay ?? _defaultRetryDelay;
+  final Duration Function(int) _retryDelay = retryDelay ?? defaultRetryDelay;
+
+  final DateTime Function() _clock = clock ?? DateTime.now;
 
   /// The events of the channels, from when the stream is listened to until
   /// it is cancelled. Each listen follows the channels on its own sockets.
@@ -71,7 +80,23 @@ class MemoryChannelListener({
       channels.add(channel);
       // Listen before opening: early frames are lost otherwise.
       channel.events.listen(
-        (event) => _onEvent(event, controller),
+        (event) {
+          // The server ended the primary channel but kept the socket: treat
+          // it like a dropped socket, so the loop rejoins.
+          if (dropped != null &&
+              event.topic == topic &&
+              (event.event == 'phx_close' || event.event == 'phx_error')) {
+            if (!dropped.isCompleted) {
+              dropped.complete(
+                PhoenixClosedException(
+                  reason: 'The server sent ${event.event}.',
+                ),
+              );
+            }
+            return;
+          }
+          _onEvent(event, controller);
+        },
         onError: (Object error) {
           if (dropped != null && !dropped.isCompleted) dropped.complete(error);
         },
@@ -103,7 +128,7 @@ class MemoryChannelListener({
             dropped: dropped,
           );
           if (cancelled) return;
-          failures = 0;
+          final joinedAt = _clock();
           _onConnected?.call();
           if (userTopic != null && projectTopic != null) {
             unawaited(
@@ -117,6 +142,9 @@ class MemoryChannelListener({
             );
           }
           lastError = await dropped.future;
+          if (!cancelled) _onDisconnected?.call();
+          // Only a connection that lasted counts as working.
+          if (_clock().difference(joinedAt) >= _stableAfter) failures = 0;
         } on Object catch (error) {
           lastError = error;
         }
@@ -164,7 +192,17 @@ class MemoryChannelListener({
     }
   }
 
-  static Duration _defaultRetryDelay(int failures) => Duration(
+  /// Creates the Phoenix client of a socket at [url] with [params].
+  @visibleForTesting
+  static PhoenixChannelsClient defaultChannelFactory(
+    Uri url,
+    Map<String, String> params,
+  ) => PhoenixChannelsClient(clientUrl: url, params: params);
+
+  /// The wait before the next attempt after [failures] failures in a row:
+  /// 100 ms, doubling, up to 10 seconds.
+  @visibleForTesting
+  static Duration defaultRetryDelay(int failures) => Duration(
     milliseconds: math.min(100 * math.pow(2, failures - 1).toInt(), 10000),
   );
 }

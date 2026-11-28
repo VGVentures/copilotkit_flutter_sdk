@@ -36,7 +36,9 @@ final class const MemoriesState({
   /// Whether [memories] follows changes live.
   ///
   /// It is [MemoryRealtimeStatus.connecting] until the channel of the last
-  /// [MemoriesRequested] joins, and [MemoryRealtimeStatus.unavailable] when
+  /// [MemoriesRequested] joins, and again while it reconnects after a drop;
+  /// each join reloads [memories], so changes made meanwhile aren't lost. It
+  /// is [MemoryRealtimeStatus.unavailable] when
   /// the runtime has no memory or no real-time service, or the channel failed
   /// for good. Don't show a live indicator then: the list is a snapshot.
   final MemoryRealtimeStatus realtimeStatus = MemoryRealtimeStatus.connecting,

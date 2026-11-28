@@ -213,17 +213,23 @@ class MemoriesClient({
   ///
   /// Reads the service's socket from the runtime's `GET /info`, then follows
   /// the channels [subscribe] grants, with fresh credentials for each socket.
-  /// [onConnected] is called each time the user's channel joins. A socket
+  /// [onConnected] is called each time the user's channel joins, and
+  /// [onDisconnected] each time it drops after a join; changes made while it
+  /// is down are not pushed, so reload the list on the next join. A socket
   /// that drops is opened again after a growing delay. The stream emits a
   /// [MemoryException] with [MemoryErrorCode.realtimeUnavailable] and ends
   /// when the runtime has no real-time service, or after 5 failures in a
   /// row. The service may push an event more than once, so apply events in a
   /// way that repeating one changes nothing.
-  Stream<MemoryMetadataEvent> watch({void Function()? onConnected}) async* {
+  Stream<MemoryMetadataEvent> watch({
+    void Function()? onConnected,
+    void Function()? onDisconnected,
+  }) async* {
     yield* MemoryChannelListener(
       socketUrl: await _socketUrl(),
       credentials: subscribe,
       onConnected: onConnected,
+      onDisconnected: onDisconnected,
       channelFactory: _channelFactory,
     ).events;
   }

@@ -46,8 +46,11 @@ void main() {
           onError: (error, _) => errors.add(error),
         );
         final probe = IntelligenceTransport(runtimeUrl: url);
-        mode = (await probe.info()).mode;
-        await probe.close();
+        try {
+          mode = (await probe.info()).mode;
+        } finally {
+          await probe.close();
+        }
         threadId = _uuid.v4();
         final agent = client.agent(_agentId, threadId: threadId);
         await client.connectAgent(_agentId);
@@ -197,6 +200,11 @@ void main() {
       });
 
       test('a thread is renamed, archived and unarchived', () async {
+        final endpoints = await client.threadEndpoints();
+        if (!endpoints.list || !endpoints.mutations) {
+          markTestSkipped('The runtime has no thread routes to change');
+          return;
+        }
         final threads = client.threads;
 
         await threads.rename(
