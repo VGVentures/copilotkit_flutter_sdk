@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:copilotkit_flutter/copilotkit_flutter.dart';
 import 'package:equatable/equatable.dart';
 import 'package:mocktail/mocktail.dart';
@@ -52,9 +54,14 @@ class RecordingClient extends Fake implements CopilotKitClient {
     return trajectoryId;
   }
 
+  /// Holds [stopTrajectory] open until it completes, when set.
+  Completer<void>? stopGate;
+
   @override
-  Future<void> stopTrajectory() async =>
-      calls.add(const ClientCall('stopTrajectory', []));
+  Future<void> stopTrajectory() async {
+    calls.add(const ClientCall('stopTrajectory', []));
+    await stopGate?.future;
+  }
 
   @override
   void recordTrajectoryEvent(

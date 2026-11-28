@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:copilotkit_flutter/copilotkit_flutter.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -218,17 +220,21 @@ void main() {
 
       testWidgets('does not start after it is disposed', (tester) async {
         await tester.pumpWidget(kit(learning: const CopilotLearning()));
+        final gate = client.stopGate = Completer<void>();
         await tester.pumpWidget(
           kit(learning: const CopilotLearning(trajectoryId: 't2')),
         );
-        // Disposed before the stop completes and the new start would run.
+
+        // Disposed while the stop is still running, before the restart.
         await tester.pumpWidget(const SizedBox());
+        gate.complete();
         await tester.pump();
 
         expect(
           client.calls.where((call) => call.method == 'startTrajectory'),
-          hasLength(2),
+          hasLength(1),
         );
+        expect(tester.takeException(), isNull);
       });
 
       testWidgets('captures nothing without learning', (tester) async {
