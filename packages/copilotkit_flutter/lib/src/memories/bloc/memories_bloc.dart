@@ -103,24 +103,40 @@ class MemoriesBloc({required final MemoriesClient _client})
 
   /// Reads the list again, quietly: a failure keeps the list it has. Memories
   /// known to be retired stay out unless retired memories are listed.
+  ///
+  /// Memories added or changed while the request ran, by a live event or by
+  /// this bloc, may be missing from the answer, so they are kept: changed
+  /// ones in place, new ones first.
   Future<void> _reload(Emitter<MemoriesState> emit) async {
     final includeInvalidated = state.includeInvalidated;
+    final changes = _reloadChanges = {};
     final List<Memory> memories;
     try {
       memories = await _client.list(includeInvalidated: includeInvalidated);
     } on Object {
       return;
+    } finally {
+      if (identical(_reloadChanges, changes)) _reloadChanges = null;
     }
     if (emit.isDone) return;
+    final listed = {for (final memory in memories) memory.id};
+    bool kept(Memory memory) =>
+        includeInvalidated || !_retiredIds.contains(memory.id);
     emit(
       state.copyWith(
         memories: [
+          for (final memory in changes.values)
+            if (!listed.contains(memory.id) && kept(memory)) memory,
           for (final memory in memories)
-            if (includeInvalidated || !_retiredIds.contains(memory.id)) memory,
+            if (kept(memory)) changes[memory.id] ?? memory,
         ],
       ),
     );
   }
+
+  /// The memories added or changed since the reload in flight started, by
+  /// id, or `null` without one.
+  Map<String, Memory>? _reloadChanges;
 
   /// The state after the live [event]: a created or updated memory is put
   /// in place or added first, an invalidated one leaves the list (or is
@@ -135,6 +151,7 @@ class MemoriesBloc({required final MemoriesClient _client})
       );
     }
     if (memory == null || _retiredIds.contains(memory.id)) return state;
+    _reloadChanges?[memory.id] = memory;
     return state.copyWith(memories: _withMemory(memory));
   }
 
@@ -203,6 +220,7 @@ class MemoriesBloc({required final MemoriesClient _client})
     );
     try {
       final outcome = await mutation();
+      if (outcome != null) _reloadChanges?[outcome.memory.id] = outcome.memory;
       // A supersede retires a memory too, so it leaves the recall as well.
       final retiredId = onRetired ?? outcome?.retiredId;
       if (retiredId != null) _retiredIds.add(retiredId);

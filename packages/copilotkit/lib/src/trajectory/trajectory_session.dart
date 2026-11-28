@@ -362,10 +362,12 @@ class TrajectorySession({
     _queue = [];
     _queueBytes = 0;
     _dropped = 0;
-    _inFlight = _send(channel, topic, batch, dropped).whenComplete(() {
-      _inFlight = null;
-      if (_ready && (_queue.isNotEmpty || _dropped > 0)) _flush();
-    });
+    _inFlight = _send(channel, topic, batch, dropped, _generation).whenComplete(
+      () {
+        _inFlight = null;
+        if (_ready && (_queue.isNotEmpty || _dropped > 0)) _flush();
+      },
+    );
   }
 
   Future<void> _send(
@@ -373,7 +375,11 @@ class TrajectorySession({
     String topic,
     List<Map<String, Object?>> batch,
     int dropped,
+    int generation,
   ) async {
+    // A reply for a capture that was stopped or replaced meanwhile is only
+    // reported: it must not count losses for, or end, the current capture.
+    bool current() => generation == _generation;
     try {
       final reply = await channel.push(topic, 'events', {
         'events': batch,
@@ -394,13 +400,14 @@ class TrajectorySession({
         _ => null,
       };
       if (reason == 'unauthorized' || reason == 'trajectory_mismatch') {
-        _dropped += batch.length + dropped;
         _reportError(
           TrajectoryException(
             code: reason!.toUpperCase(),
             message: 'The trajectory channel refused the batch: $reason',
           ),
         );
+        if (!current()) return;
+        _dropped += batch.length + dropped;
         // A refusal ends the capture.
         _generation++;
         _ready = false;
@@ -409,7 +416,7 @@ class TrajectorySession({
         _starting = null;
         _joinedOnce = false;
       } else if (_rollbackReasons.contains(reason)) {
-        _dropped += batch.length + dropped;
+        if (current()) _dropped += batch.length + dropped;
         _report(reason!.toUpperCase(), 'The batch was refused: $reason');
       } else {
         _report('PERSISTENCE_UNKNOWN', 'The batch was refused: $reason');

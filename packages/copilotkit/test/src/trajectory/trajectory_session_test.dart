@@ -544,6 +544,55 @@ void main() {
         });
       });
 
+      test(
+        'does not end a new capture over a refusal for the old one',
+        () async {
+          final hold = Completer<Object?>();
+          replies = [(_) => hold.future];
+          final session = build(maxBatchEvents: 1);
+          await session.start(trajectoryId: 't1');
+          session.emit('a', null);
+          await pumpEventQueue();
+
+          final next = session.start(trajectoryId: 't2');
+          await pumpEventQueue();
+          hold.completeError(
+            const PhoenixReplyException(
+              status: 'error',
+              response: {'reason': 'unauthorized'},
+            ),
+          );
+
+          expect(await next, 't2');
+          expect(session.isCapturing, isTrue);
+          expect(codes(), ['UNAUTHORIZED']);
+        },
+      );
+
+      test('does not count a stale refused batch as dropped', () async {
+        final hold = Completer<Object?>();
+        replies = [(_) => hold.future];
+        final session = build(maxBatchEvents: 1);
+        await session.start(trajectoryId: 't1');
+        session.emit('a', null);
+        await pumpEventQueue();
+
+        final next = session.start(trajectoryId: 't2');
+        await pumpEventQueue();
+        hold.completeError(
+          const PhoenixReplyException(
+            status: 'error',
+            response: {'reason': 'invalid_batch'},
+          ),
+        );
+        await next;
+        session.emit('b', null);
+        await pumpEventQueue();
+
+        expect(batches.last['dropped'], 0);
+        expect(codes(), ['INVALID_BATCH']);
+      });
+
       test('ends the capture on a trajectory mismatch', () {
         fakeAsync((async) {
           replies = [
