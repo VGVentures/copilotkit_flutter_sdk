@@ -61,6 +61,22 @@ void main() {
       expect(registered().single.followUp, isFalse);
     });
 
+    testWidgets('registers once across rebuilds with stable arguments', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        CopilotKit.value(client: client, child: component()),
+      );
+      await tester.pumpWidget(
+        CopilotKit.value(
+          client: client,
+          child: component(child: const SizedBox(width: 1)),
+        ),
+      );
+
+      expect(client.calls.map((call) => call.method), ['registerTool']);
+    });
+
     testWidgets('unregisters the tool on dispose', (tester) async {
       await tester.pumpWidget(
         CopilotKit.value(client: client, child: component()),

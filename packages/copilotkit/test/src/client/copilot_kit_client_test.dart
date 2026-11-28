@@ -555,6 +555,16 @@ void main() {
         verify(trajectory.stop).called(1);
       });
 
+      test('creates no capture for a client that never captures', () async {
+        client = CopilotKitClient(runtimeUrl: runtimeUrl, transport: transport);
+        stubRun(const Stream.empty());
+
+        await client.runAgent('default');
+
+        expect(client.trajectoryId, isNull);
+        await client.close();
+      });
+
       test('reports a failed capture to onError by default', () async {
         client = CopilotKitClient(
           runtimeUrl: Uri.parse('http://127.0.0.1:1/api/copilotkit'),

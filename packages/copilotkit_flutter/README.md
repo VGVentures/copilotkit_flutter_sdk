@@ -101,13 +101,17 @@ description starts with the same text as upstream's, so the agent knows the
 tool only displays something.
 
 ```dart
+// A field, not built in `build`: a new schema on each rebuild would register
+// the tool again every time.
+static final _parameters = Ack.object({
+  'title': Ack.string(),
+  'bars': Ack.list(Ack.object({'label': Ack.string(), 'value': Ack.double()})),
+});
+
 CopilotComponent<BarChartArgs>(
   name: 'showBarChart',
   description: 'Shows a horizontal bar chart of labelled values.',
-  parameters: Ack.object({
-    'title': Ack.string(),
-    'bars': Ack.list(Ack.object({'label': Ack.string(), 'value': Ack.double()})),
-  }),
+  parameters: _parameters,
   decode: BarChartArgs.fromJson,
   builder: (context, call, args) => BarChartCard(call: call, args: args),
   child: const ChatPage(),

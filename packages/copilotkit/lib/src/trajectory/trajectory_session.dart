@@ -66,6 +66,11 @@ class TrajectorySession({
 
   static const _maxSafeInteger = 9007199254740991;
 
+  /// The bytes of a batch around its events, with the largest dropped count.
+  static final int _envelopeBytes = utf8
+      .encode(jsonEncode({'events': <Object?>[], 'dropped': _maxSafeInteger}))
+      .length;
+
   final PhoenixChannelsClient Function(Uri, Map<String, String>)
   _channelFactory =
       channelFactory ??
@@ -92,6 +97,10 @@ class TrajectorySession({
   var _ready = false;
   var _joinedOnce = false;
   var _queue = <Map<String, Object?>>[];
+
+  /// The bytes the queued events take in a batch, commas between them
+  /// included.
+  var _queueBytes = 0;
   var _dropped = 0;
   Timer? _timer;
   Future<void>? _inFlight;
@@ -130,7 +139,9 @@ class TrajectorySession({
   /// [value] must be JSON: an object's fields are kept next to `seq`,
   /// anything else is sent as `data`. A name that is empty, longer than 200
   /// characters, has a NUL or is a [TrajectoryBuiltInEvent] reports
-  /// `INVALID_EVENT` instead. Nothing is captured before [start] has joined.
+  /// `INVALID_EVENT` instead, at once, even when nothing is being captured,
+  /// so a bad name shows up during development. Nothing is captured before
+  /// [start] has joined.
   void emit(String name, Object? value) {
     if (name.trim().isEmpty ||
         name.length > 200 ||
@@ -192,8 +203,8 @@ class TrajectorySession({
       } on TrajectoryException catch (error) {
         if (generation != _generation) return null;
         _reportError(error);
-        await _end();
         if (!_joinedOnce || !error.isRetryable) {
+          await _end();
           // A capture that never started, or a refusal, ends here.
           if (generation == _generation) {
             _trajectoryId = null;
@@ -202,6 +213,9 @@ class TrajectorySession({
           }
           return null;
         }
+        // Reconnecting: close the socket only, so the losses counted so far
+        // still go out with the first batch after the join.
+        await _closeSocket();
         await Future<void>.delayed(_reconnectDelay(++attempt));
         if (generation != _generation) return null;
       }
@@ -230,10 +244,13 @@ class TrajectorySession({
         {'reason': final String reason} => reason,
         _ => null,
       };
+      final refusal = _joinRefusals[reason];
       throw TrajectoryException(
-        code: _joinRefusals[reason] ?? 'JOIN_FAILED',
+        code: refusal ?? 'JOIN_FAILED',
         message: 'The trajectory channel refused the join: $reason',
-        isRetryable: true,
+        // A known refusal (not enabled, no entitlement or license) stays
+        // refused; only an unknown reason may pass on another attempt.
+        isRetryable: refusal == null,
       );
     } on TimeoutException {
       throw const TrajectoryException(
@@ -261,6 +278,7 @@ class TrajectorySession({
     _timer = null;
     _dropped += _queue.length;
     _queue = [];
+    _queueBytes = 0;
     _linkedThreads.clear();
     _report('CONNECTION_LOST', 'The trajectory socket closed.');
     final id = _trajectoryId!;
@@ -308,11 +326,12 @@ class TrajectorySession({
         'The event "$name" is $size bytes, over $_maxEventBytes.',
       );
     }
-    if (!_fits(wire)) _flush();
-    if (!_fits(wire)) {
+    if (!_fits(size)) _flush();
+    if (!_fits(size)) {
       _dropped++;
       return _report('EVENTS_DROPPED', 'The event "$name" fits no batch.');
     }
+    _queueBytes += size + (_queue.isEmpty ? 0 : 1);
     _queue.add(wire);
     if (_queue.length >= _maxBatchEvents) {
       _flush();
@@ -321,16 +340,10 @@ class TrajectorySession({
     }
   }
 
-  /// Whether the queue with [wire] added stays within a batch.
-  bool _fits(Map<String, Object?> wire) =>
-      utf8
-          .encode(
-            jsonEncode({
-              'events': [..._queue, wire],
-              'dropped': _maxSafeInteger,
-            }),
-          )
-          .length <=
+  /// Whether an event of [size] bytes still fits the queue's batch, from the
+  /// bytes the queue already takes, without encoding it again.
+  bool _fits(int size) =>
+      _envelopeBytes + _queueBytes + (_queue.isEmpty ? 0 : 1) + size <=
       _maxBatchBytes;
 
   /// Sends the queue and the dropped count as one batch, unless a batch is
@@ -347,6 +360,7 @@ class TrajectorySession({
     final batch = _queue;
     final dropped = _dropped;
     _queue = [];
+    _queueBytes = 0;
     _dropped = 0;
     _inFlight = _send(channel, topic, batch, dropped).whenComplete(() {
       _inFlight = null;
@@ -407,12 +421,18 @@ class TrajectorySession({
 
   /// Closes the current socket, if any, and forgets what was queued.
   Future<void> _end() async {
+    _queue = [];
+    _queueBytes = 0;
+    _dropped = 0;
+    _linkedThreads.clear();
+    await _closeSocket();
+  }
+
+  /// Closes the current socket, if any, and keeps what was counted.
+  Future<void> _closeSocket() async {
     _ready = false;
     _timer?.cancel();
     _timer = null;
-    _queue = [];
-    _dropped = 0;
-    _linkedThreads.clear();
     final channel = _channel;
     _channel = null;
     _topic = null;
