@@ -592,12 +592,13 @@ void main() {
         String agentId = 'default',
         bool archived = false,
         String? name,
+        DateTime? updatedAt,
       }) => ThreadRecord(
         id: id,
         agentId: agentId,
         archived: archived,
         createdAt: DateTime.utc(2026),
-        updatedAt: newer,
+        updatedAt: updatedAt ?? newer,
         name: name,
       );
 
@@ -746,6 +747,119 @@ void main() {
         );
         await bloc.close();
       });
+
+      test('keeps a newer copy over a late copy of an older change', () async {
+        final bloc = await following();
+        final latest = thread('b', name: 'Latest');
+        final stale = thread(
+          'b',
+          name: 'Stale',
+          updatedAt: DateTime.utc(2026, 6),
+        );
+
+        await after(bloc, [
+          change(ThreadMetadataOperation.renamed, 'b', latest),
+        ]);
+        expect(
+          await after(bloc, [
+            change(ThreadMetadataOperation.renamed, 'b', stale),
+            change(
+              ThreadMetadataOperation.archived,
+              'b',
+              thread('b', archived: true, updatedAt: DateTime.utc(2026, 6)),
+            ),
+          ]),
+          [latest, a, c],
+        );
+        await bloc.close();
+      });
+
+      test('keeps a live change newer than the answer of a rename', () async {
+        final answer = Completer<ThreadRecord>();
+        when(
+          () => threads.rename(agentId: 'default', threadId: 'b', name: 'Mine'),
+        ).thenAnswer((_) => answer.future);
+        final bloc = await following()
+          ..add(const ThreadRenamed('b', 'Mine'));
+        await pumpEventQueue();
+        final theirs = thread('b', name: 'Theirs');
+
+        await after(bloc, [
+          change(ThreadMetadataOperation.renamed, 'b', theirs),
+        ]);
+        answer.complete(
+          thread('b', name: 'Mine', updatedAt: DateTime.utc(2026, 6)),
+        );
+        await pumpEventQueue();
+
+        expect(bloc.state.threads.first, theirs);
+        await bloc.close();
+      });
+
+      test('puts back the newest live copy when a delete fails', () async {
+        final failure = Completer<void>();
+        when(() => threads.delete(agentId: 'default', threadId: 'b'))
+            .thenAnswer((_) => failure.future);
+        final bloc = await following()
+          ..add(const ThreadDeleted('b'));
+        await pumpEventQueue();
+        final renamed = thread('b', name: 'Renamed meanwhile');
+
+        await after(bloc, [
+          change(ThreadMetadataOperation.renamed, 'b', renamed),
+          change(
+            ThreadMetadataOperation.renamed,
+            'b',
+            thread('b', name: 'Older', updatedAt: DateTime.utc(2026, 6)),
+          ),
+        ]);
+        failure.completeError(_failure(ThreadsErrorCode.mutationFailed));
+        await pumpEventQueue();
+
+        expect(bloc.state.threads, [a, renamed, c]);
+        await bloc.close();
+      });
+
+      test('puts nothing back when a live event deleted the thread', () async {
+        final failure = Completer<void>();
+        when(() => threads.delete(agentId: 'default', threadId: 'b'))
+            .thenAnswer((_) => failure.future);
+        final bloc = await following()
+          ..add(const ThreadDeleted('b'));
+        await pumpEventQueue();
+
+        await after(bloc, [change(ThreadMetadataOperation.deleted, 'b')]);
+        failure.completeError(_failure(ThreadsErrorCode.mutationFailed));
+        await pumpEventQueue();
+
+        expect(bloc.state.threads, [a, c]);
+        await bloc.close();
+      });
+
+      test(
+        'does not put back a thread archived while it was deleted',
+        () async {
+          final failure = Completer<void>();
+          when(() => threads.delete(agentId: 'default', threadId: 'b'))
+              .thenAnswer((_) => failure.future);
+          final bloc = await following()
+            ..add(const ThreadDeleted('b'));
+          await pumpEventQueue();
+
+          await after(bloc, [
+            change(
+              ThreadMetadataOperation.archived,
+              'b',
+              thread('b', archived: true),
+            ),
+          ]);
+          failure.completeError(_failure(ThreadsErrorCode.mutationFailed));
+          await pumpEventQueue();
+
+          expect(bloc.state.threads, [a, c]);
+          await bloc.close();
+        },
+      );
 
       test('does not bring back a thread while it is deleted', () async {
         final pending = Completer<void>();

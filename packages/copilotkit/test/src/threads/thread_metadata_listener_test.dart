@@ -142,6 +142,42 @@ void main() {
       await subscription.cancel();
     });
 
+    test('rejoins when the server ends the channel', () async {
+      for (final ended in ['phx_error', 'phx_close']) {
+        channels.clear();
+        frames.clear();
+        params.clear();
+        final subscription = build().events.listen((_) {});
+        await pumpEventQueue();
+
+        frames.first.add(
+          PhoenixEvent(
+            topic: 'user_meta:code-1',
+            event: ended,
+            payload: const {},
+          ),
+        );
+        await pumpEventQueue();
+
+        expect(channels, hasLength(2), reason: ended);
+        verify(channels.first.close).called(1);
+        await subscription.cancel();
+      }
+    });
+
+    test('ignores a channel end on another topic', () async {
+      final subscription = build().events.listen((_) {});
+      await pumpEventQueue();
+
+      frames.first.add(
+        const PhoenixEvent(topic: 'phoenix', event: 'phx_error', payload: {}),
+      );
+      await pumpEventQueue();
+
+      expect(channels, hasLength(1));
+      await subscription.cancel();
+    });
+
     test('treats a socket that ends without an error as dropped', () async {
       final subscription = build().events.listen((_) {});
       await pumpEventQueue();
