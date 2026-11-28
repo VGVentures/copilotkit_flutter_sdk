@@ -29,6 +29,20 @@ const _coffee = Memory(
   content: 'Likes coffee.',
   sourceThreadIds: [],
 );
+const _aisle = Memory(
+  id: 'm2',
+  kind: MemoryKind.episodic,
+  scope: MemoryScope.user,
+  content: 'Prefers aisle seats.',
+  sourceThreadIds: [],
+);
+const _saved = Memory(
+  id: 'm4',
+  kind: MemoryKind.topical,
+  scope: MemoryScope.user,
+  content: 'Likes coffee.',
+  sourceThreadIds: [],
+);
 const _draft = NewMemory(content: 'Likes coffee.', kind: MemoryKind.topical);
 const _failure = MemoryException(
   code: MemoryErrorCode.mutationFailed,
@@ -656,6 +670,34 @@ void main() {
           await bloc.close();
         },
       );
+
+      test('keeps memories that changed while the reload ran', () async {
+        final reload = Completer<List<Memory>>();
+        final bloc = await following();
+        when(
+          () =>
+              client.list(includeInvalidated: any(named: 'includeInvalidated')),
+        ).thenAnswer((_) => reload.future);
+        when(
+          () => client.save(any()),
+        ).thenAnswer((_) async => const MemoryMutationOutcome(memory: _saved));
+        connect();
+        await pumpEventQueue();
+
+        // A live creation, a live update and this bloc's own save, all newer
+        // than the snapshot the reload answers with.
+        await after(bloc, [
+          change(MemoryMetadataOperation.created, 'm3', _coffee),
+          change(MemoryMetadataOperation.updated, 'm2', _aisle),
+        ]);
+        bloc.add(const MemorySaved(_draft));
+        await pumpEventQueue();
+        reload.complete([_tea, _seats]);
+        await pumpEventQueue();
+
+        expect(bloc.state.memories, [_coffee, _saved, _tea, _aisle]);
+        await bloc.close();
+      });
 
       test('keeps the list when the reload fails', () async {
         final bloc = await following();
