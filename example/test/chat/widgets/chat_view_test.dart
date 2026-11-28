@@ -153,6 +153,12 @@ void main() {
         final memories = _MockMemoriesClient();
         when(() => client.memories).thenReturn(memories);
         when(
+          () => memories.watch(
+            onConnected: any(named: 'onConnected'),
+            onDisconnected: any(named: 'onDisconnected'),
+          ),
+        ).thenAnswer((_) => const Stream.empty());
+        when(
           () => memories.list(
             includeInvalidated: any(named: 'includeInvalidated'),
           ),

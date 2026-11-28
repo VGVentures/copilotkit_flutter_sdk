@@ -11,6 +11,12 @@ void main() {
     testWidgets('loads the memories and shows them', (tester) async {
       final client = _MockMemoriesClient();
       when(
+        () => client.watch(
+          onConnected: any(named: 'onConnected'),
+          onDisconnected: any(named: 'onDisconnected'),
+        ),
+      ).thenAnswer((_) => const Stream.empty());
+      when(
         () => client.list(includeInvalidated: any(named: 'includeInvalidated')),
       ).thenAnswer(
         (_) async => const [
