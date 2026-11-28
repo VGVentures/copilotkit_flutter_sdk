@@ -1,3 +1,5 @@
+import 'dart:async';
+
 // cspell:ignore realtime
 import 'package:bloc/bloc.dart';
 import 'package:bloc_concurrency/bloc_concurrency.dart';
@@ -84,11 +86,39 @@ class MemoriesBloc({required final MemoriesClient _client})
         onConnected: () {
           if (emit.isDone) return;
           emit(state.copyWith(realtimeStatus: MemoryRealtimeStatus.connected));
+          // Nothing is pushed while the channel is down, or before its first
+          // join, so read the list again to catch what changed meanwhile.
+          unawaited(_reload(emit));
+        },
+        onDisconnected: () {
+          if (emit.isDone) return;
+          emit(state.copyWith(realtimeStatus: MemoryRealtimeStatus.connecting));
         },
       ),
       onData: _applied,
       onError: (_, _) =>
           state.copyWith(realtimeStatus: MemoryRealtimeStatus.unavailable),
+    );
+  }
+
+  /// Reads the list again, quietly: a failure keeps the list it has. Memories
+  /// known to be retired stay out unless retired memories are listed.
+  Future<void> _reload(Emitter<MemoriesState> emit) async {
+    final includeInvalidated = state.includeInvalidated;
+    final List<Memory> memories;
+    try {
+      memories = await _client.list(includeInvalidated: includeInvalidated);
+    } on Object {
+      return;
+    }
+    if (emit.isDone) return;
+    emit(
+      state.copyWith(
+        memories: [
+          for (final memory in memories)
+            if (includeInvalidated || !_retiredIds.contains(memory.id)) memory,
+        ],
+      ),
     );
   }
 

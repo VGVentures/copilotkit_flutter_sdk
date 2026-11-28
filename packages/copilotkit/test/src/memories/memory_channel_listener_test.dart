@@ -27,6 +27,8 @@ void main() {
     late List<String> tokens;
     late List<Duration> delays;
     late int connects;
+    late int disconnects;
+    late DateTime now;
     late Future<void> Function(String topic) onJoin;
 
     _MockChannel newChannel(Uri url, Map<String, String> params) {
@@ -55,12 +57,14 @@ void main() {
       socketUrl: _socketUrl,
       credentials: credentials ?? () async => _both,
       onConnected: () => connects++,
+      onDisconnected: () => disconnects++,
       channelFactory: newChannel,
       maxFailures: maxFailures,
       retryDelay: (failures) {
         delays.add(Duration(milliseconds: failures));
         return Duration.zero;
       },
+      clock: () => now,
     );
 
     setUp(() {
@@ -69,6 +73,8 @@ void main() {
       tokens = [];
       delays = [];
       connects = 0;
+      disconnects = 0;
+      now = DateTime.utc(2026);
       onJoin = (_) async {};
     });
 
@@ -248,7 +254,8 @@ void main() {
       final subscription = build(maxFailures: 2).events.listen((_) {});
       await pumpEventQueue();
 
-      // Failed, then joined (sockets 1 and 2), then dropped.
+      // Failed, then joined (sockets 1 and 2) for long enough, then dropped.
+      now = now.add(const Duration(seconds: 5));
       frames[1].addError(const PhoenixClosedException());
       await pumpEventQueue();
 
@@ -287,20 +294,88 @@ void main() {
       expect(connects, 0);
     });
 
-    test('waits longer after each failure by default', () async {
-      // Nothing listens on port 1, so every socket fails to open.
-      final listener = MemoryChannelListener(
-        socketUrl: Uri.parse('ws://127.0.0.1:1/client'),
-        credentials: () async => _both,
-        maxFailures: 2,
+    test('keeps backing off when each join drops at once', () async {
+      final done = Completer<void>();
+      Object? error;
+      // Every user socket joins, then the server closes it in the same tick.
+      onJoin = (topic) async {
+        if (!topic.startsWith('user_meta')) return;
+        final socket = frames.last;
+        scheduleMicrotask(
+          () => socket.addError(const PhoenixClosedException()),
+        );
+      };
+
+      build(maxFailures: 3).events.listen(
+        (_) {},
+        onError: (Object e) => error = e,
+        onDone: done.complete,
       );
-      final watch = Stopwatch()..start();
+      await done.future;
 
-      await expectLater(listener.events, emitsError(isA<MemoryException>()));
+      expect(connects, 3);
+      expect(disconnects, 3);
+      expect(delays, [
+        const Duration(milliseconds: 1),
+        const Duration(milliseconds: 2),
+      ]);
+      expect(error, isA<MemoryException>());
+    });
 
+    test('rejoins when the server ends the user channel', () async {
+      final subscription = build().events.listen((_) {});
+      await pumpEventQueue();
+
+      // The same end on the project channel changes nothing.
+      frames[1].add(
+        const PhoenixEvent(
+          topic: 'project_meta:memories:project-code',
+          event: 'phx_close',
+          payload: {},
+        ),
+      );
+      await pumpEventQueue();
+      expect(channels, hasLength(2));
+
+      frames[0].add(
+        const PhoenixEvent(
+          topic: 'user_meta:memories:user-code',
+          event: 'phx_error',
+          payload: {},
+        ),
+      );
+      await pumpEventQueue();
+
+      expect(disconnects, 1);
+      expect(connects, 2);
+      expect(channels, hasLength(4));
+      await subscription.cancel();
+    });
+
+    test('waits longer after each failure by default', () {
       expect(
-        watch.elapsed,
-        greaterThanOrEqualTo(const Duration(milliseconds: 90)),
+        [1, 2, 3, 4, 8, 20].map(MemoryChannelListener.defaultRetryDelay),
+        const [
+          Duration(milliseconds: 100),
+          Duration(milliseconds: 200),
+          Duration(milliseconds: 400),
+          Duration(milliseconds: 800),
+          Duration(seconds: 10),
+          Duration(seconds: 10),
+        ],
+      );
+    });
+
+    test('creates a Phoenix client for the socket by default', () {
+      expect(
+        MemoryChannelListener.defaultChannelFactory(_socketUrl, {
+          'join_token': 't',
+        }),
+        isA<PhoenixChannelsClient>(),
+      );
+      MemoryChannelListener(
+        socketUrl: _socketUrl,
+        credentials: () async => _both,
       );
     });
   });

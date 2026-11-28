@@ -202,7 +202,7 @@ package:copilotkit_flutter/copilotkit_flutter.dart:
     save (method: Future<MemoryMutationOutcome> Function(NewMemory))
     subscribe (method: Future<MemoryChannelCredentials> Function())
     supersede (method: Future<MemoryMutationOutcome> Function(String, NewMemory))
-    watch (method: Stream<MemoryMetadataEvent> Function({void Function()? onConnected}))
+    watch (method: Stream<MemoryMetadataEvent> Function({void Function()? onConnected, void Function()? onDisconnected}))
   MemoriesEvent (class extends Equatable, sealed (immediate subtypes: MemoriesRecalled, MemoriesRequested, MemoryRetired, MemorySaved, MemorySuperseded))
   MemoriesRecalled (class extends MemoriesEvent, final):
     new (const constructor: MemoriesRecalled Function(String, {int? limit, MemoryScope? scope}))
