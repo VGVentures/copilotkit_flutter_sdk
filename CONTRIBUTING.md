@@ -270,9 +270,12 @@ release-please starts from those tags.
   changelog and merges it. release-please then tags the merge commit as
   `<package>-v<version>`, for example `copilotkit-v0.1.1`, and creates a
   GitHub release. release-please never merges its own pull requests.
-- **Publishing is not wired up yet.** The packages are `publish_to: none`,
-  and nothing is published to pub.dev. The first release is uploaded by
-  hand. After it, a tag will publish its package (#241).
+- **The tag publishes.** A `<package>-v<version>` tag starts that
+  package's publish workflow (`.github/workflows/publish_<package>.yaml`),
+  which uploads it to pub.dev through
+  [automated publishing](https://dart.dev/tools/pub/automated-publishing):
+  GitHub's OIDC token, no stored credentials, and only from the `pub.dev`
+  environment. The packages are on the `verygood.ventures` publisher.
 
 ### Versions
 
