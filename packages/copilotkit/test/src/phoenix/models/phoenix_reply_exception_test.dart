@@ -1,4 +1,4 @@
-import 'package:phoenix_channels_client/phoenix_channels_client.dart';
+import 'package:copilotkit/src/phoenix/phoenix.dart';
 import 'package:test/test.dart';
 
 void main() {

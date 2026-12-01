@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:copilotkit/src/phoenix/phoenix.dart';
 import 'package:copilotkit/src/threads/models/thread_metadata_event.dart';
 import 'package:copilotkit/src/threads/models/thread_metadata_operation.dart';
 import 'package:copilotkit/src/threads/models/thread_record.dart';
@@ -11,7 +12,6 @@ import 'package:copilotkit/src/threads/threads_client.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:phoenix_channels_client/phoenix_channels_client.dart';
 import 'package:test/test.dart';
 
 import '../../helpers/thread_metadata_fixture.dart';

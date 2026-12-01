@@ -443,6 +443,10 @@ package:copilotkit/copilotkit.dart:
   HeadersBuilder (type alias for Future<Map<String, String>> Function())
 package:copilotkit/src/agent/agent_event_mapper.dart:
   AgentEventMapper (non-public)
+package:copilotkit/src/json/json_patcher.dart:
+  JsonPatcher (non-public)
+package:copilotkit/src/phoenix/phoenix_channels_client.dart:
+  PhoenixChannelsClient (non-public)
 package:copilotkit/src/trajectory/trajectory_session.dart:
   TrajectorySession (non-public)
 package:copilotkit/src/transport/agent_transport.dart:
@@ -477,7 +481,3 @@ package:equatable/src/equatable.dart:
   Equatable (referenced)
 package:http/src/client.dart:
   Client (referenced)
-package:json_utils/src/json_patcher.dart:
-  JsonPatcher (referenced)
-package:phoenix_channels_client/src/phoenix_channels_client.dart:
-  PhoenixChannelsClient (referenced)

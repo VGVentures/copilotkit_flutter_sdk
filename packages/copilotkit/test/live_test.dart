@@ -5,9 +5,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:copilotkit/copilotkit.dart';
+import 'package:copilotkit/src/phoenix/phoenix.dart';
 import 'package:copilotkit/src/transport/intelligence_transport.dart';
 import 'package:copilotkit/src/transport/models/runtime_mode.dart';
-import 'package:phoenix_channels_client/phoenix_channels_client.dart';
 import 'package:stream_channel/stream_channel.dart';
 import 'package:test/test.dart';
 import 'package:uuid/uuid.dart';

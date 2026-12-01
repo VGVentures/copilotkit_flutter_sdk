@@ -9,12 +9,6 @@
   "pull-request-title-pattern": "chore(${component}): release ${version}",
   "component-no-space": true,
   "packages": {
-    "packages/json_utils": {
-      "component": "json_utils"
-    },
-    "packages/phoenix_channels_client": {
-      "component": "phoenix_channels_client"
-    },
     "packages/copilotkit": {
       "component": "copilotkit"
     },

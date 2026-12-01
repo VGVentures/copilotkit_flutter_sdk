@@ -8,9 +8,9 @@ import 'package:copilotkit/src/agent/agent_event_mapper.dart';
 import 'package:copilotkit/src/agent/models/copilot_agent_state.dart';
 import 'package:copilotkit/src/agent/models/shared_state.dart';
 import 'package:copilotkit/src/agent/models/state_patch_operation.dart';
+import 'package:copilotkit/src/json/json.dart';
 import 'package:copilotkit/src/messages/messages.dart';
 import 'package:copilotkit/src/tools/tools.dart';
-import 'package:json_utils/json_utils.dart';
 import 'package:meta/meta.dart';
 import 'package:uuid/uuid.dart';
 

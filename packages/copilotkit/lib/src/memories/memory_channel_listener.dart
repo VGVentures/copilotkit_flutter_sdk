@@ -7,8 +7,8 @@ import 'package:copilotkit/src/memories/models/memory_channel_credentials.dart';
 import 'package:copilotkit/src/memories/models/memory_error_code.dart';
 import 'package:copilotkit/src/memories/models/memory_exception.dart';
 import 'package:copilotkit/src/memories/models/memory_metadata_event.dart';
+import 'package:copilotkit/src/phoenix/phoenix.dart';
 import 'package:meta/meta.dart';
-import 'package:phoenix_channels_client/phoenix_channels_client.dart';
 
 /// Follows the memory channels the runtime grants, on its real-time service,
 /// and streams their `memory_metadata` events.
