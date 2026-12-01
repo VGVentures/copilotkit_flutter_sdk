@@ -1,11 +1,11 @@
 import 'dart:async';
 
+import 'package:copilotkit/src/phoenix/models/phoenix_frame.dart';
+import 'package:copilotkit/src/phoenix/phoenix.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:phoenix_channels_client/phoenix_channels_client.dart';
-import 'package:phoenix_channels_client/src/phoenix_frame.dart';
 import 'package:test/test.dart';
 
-import '../helpers/fake_socket.dart';
+import '../../helpers/fake_socket.dart';
 
 void main() {
   group(PhoenixChannelsClient, () {

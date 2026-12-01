@@ -3,12 +3,12 @@ import 'dart:convert';
 import 'dart:developer' as developer;
 import 'dart:math' as math;
 
+import 'package:copilotkit/src/phoenix/phoenix.dart';
 import 'package:copilotkit/src/trajectory/models/trajectory_built_in_event.dart';
 import 'package:copilotkit/src/trajectory/models/trajectory_exception.dart';
 import 'package:copilotkit/src/trajectory/models/trajectory_grant.dart';
 import 'package:copilotkit/src/trajectory/models/trajectory_receipt.dart';
 import 'package:copilotkit/src/trajectory/trajectory_client.dart';
-import 'package:phoenix_channels_client/phoenix_channels_client.dart';
 import 'package:uuid/uuid.dart';
 
 /// Captures one trajectory at a time: what the user does in the app, sent to

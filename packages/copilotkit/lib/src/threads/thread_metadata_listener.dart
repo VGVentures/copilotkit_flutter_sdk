@@ -3,11 +3,11 @@ import 'dart:async';
 import 'dart:developer' as developer;
 import 'dart:math' as math;
 
+import 'package:copilotkit/src/phoenix/phoenix.dart';
 import 'package:copilotkit/src/threads/models/thread_metadata_event.dart';
 import 'package:copilotkit/src/threads/models/threads_error_code.dart';
 import 'package:copilotkit/src/threads/models/threads_exception.dart';
 import 'package:meta/meta.dart';
-import 'package:phoenix_channels_client/phoenix_channels_client.dart';
 
 /// Follows the user's thread metadata channel on the runtime's real-time
 /// service, `user_meta:<joinCode>`, and streams its `thread_metadata` events.

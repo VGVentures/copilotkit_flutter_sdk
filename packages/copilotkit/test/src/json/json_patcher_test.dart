@@ -1,4 +1,4 @@
-import 'package:json_utils/json_utils.dart';
+import 'package:copilotkit/src/json/json.dart';
 import 'package:test/test.dart';
 
 void main() {

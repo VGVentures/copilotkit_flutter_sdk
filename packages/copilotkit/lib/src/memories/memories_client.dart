@@ -16,9 +16,9 @@ import 'package:copilotkit/src/memories/models/memory_scope.dart';
 import 'package:copilotkit/src/memories/models/memory_unavailable_exception.dart';
 import 'package:copilotkit/src/memories/models/memory_validation_exception.dart';
 import 'package:copilotkit/src/memories/models/new_memory.dart';
+import 'package:copilotkit/src/phoenix/phoenix.dart';
 import 'package:http/http.dart' as http;
 import 'package:meta/meta.dart';
-import 'package:phoenix_channels_client/phoenix_channels_client.dart';
 
 /// Lists, recalls, saves, supersedes and retires the memories of the user,
 /// through the `/memories` routes of a Copilot Runtime, and follows changes

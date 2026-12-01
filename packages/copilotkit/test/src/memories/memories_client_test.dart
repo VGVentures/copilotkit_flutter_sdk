@@ -3,9 +3,9 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:copilotkit/copilotkit.dart';
+import 'package:copilotkit/src/phoenix/phoenix.dart';
 import 'package:http/http.dart' as http;
 import 'package:mocktail/mocktail.dart';
-import 'package:phoenix_channels_client/phoenix_channels_client.dart';
 import 'package:test/test.dart';
 
 import '../../helpers/memory_fixtures.dart';

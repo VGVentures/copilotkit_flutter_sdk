@@ -9,18 +9,15 @@ them.
 
 ## Packages
 
-The SDK has four packages, layered from the network up:
+The SDK has two packages, layered from the network up:
 
 ```text
-packages/json_utils           pure Dart, only package:collection: partial
-                              JSON parsing, JSON Patch and JSON Schema
-                              helpers over Map<String, Object?>
-packages/phoenix_channels_client
-                              pure Dart, web_socket_channel and equatable:
-                              a Phoenix channels (v2) client that opens a
-                              socket, joins a topic, pushes and streams
-                              events, and never reconnects
 packages/copilotkit           pure Dart, no Flutter and no bloc
+  json        partial JSON parsing, JSON Patch and JSON Schema helpers
+              over Map<String, Object?> (internal)
+  phoenix     a Phoenix channels (v2) client that opens a socket, joins
+              a topic, pushes and streams events, and never reconnects
+              (internal)
   transport   sends runs to the Copilot Runtime over AG-UI
   threads     ThreadsClient: the agent's threads over the runtime's REST
               routes, their changes live over the real-time service's
@@ -59,11 +56,14 @@ The core holds all the logic in plain Dart classes. Flutter adds widgets and
 blocs on top of it and never reimplements core behavior. A core class never
 imports `package:flutter` or `package:bloc`.
 
-`json_utils` declares no model types and depends only on `collection`, so it
-can be published on its own. Its classes take and return `Map<String, Object?>`,
-never `Object?`. It has a single feature, so its classes sit directly in
-`lib/src/` and its barrel, `lib/json_utils.dart`, is the only library other
-packages import.
+`json` and `phoenix` know nothing about CopilotKit: they import no other
+feature, so either could become a package of its own again without changes.
+They were packages until the first release; pub.dev only publishes a package
+whose dependencies are on pub.dev too, so they moved into `copilotkit`
+rather than being published
+([ADR 0016](adr/0016-fold-helper-packages-into-the-core.md)). `json` declares
+no model types and depends only on `collection`, and its classes take and
+return `Map<String, Object?>`, never `Object?`.
 
 ## Layers
 
@@ -88,8 +88,8 @@ messages, tools,        Domain: the SDK's models and the registries over
 context                 them, with no I/O
   ▼
 transport, threads,
-memories,               Data: the wire and JSON, with no SDK logic
-json_utils
+memories, trajectory,   Data: the wire and JSON, with no SDK logic
+json, phoenix
 ```
 
 These are VGV's layers fitted to an SDK. The data layer is the same: it
@@ -113,19 +113,16 @@ A few other differences are deliberate:
   resolve to the copies in this repository.
 - Widgets live in `widgets/`, not `view/`.
 
-`phoenix_channels_client` knows nothing about CopilotKit: it speaks the
-Phoenix channels protocol over `web_socket_channel`, so it can be published on
-its own too, and like `json_utils` it has a single feature with its classes
-directly in `lib/src/` and a barrel, `lib/phoenix_channels_client.dart`, that
-is the only library other packages import. It never reconnects. The join token
+`phoenix` speaks the Phoenix channels protocol over `web_socket_channel`. It
+never reconnects. The join token
 of the Intelligence gateway is single-use, so a reconnect needs fresh
 credentials, and only the transport that asks the runtime for them can do it
 ([ADR 0012](adr/0012-phoenix-client-for-intelligence.md)).
 
 ## Layout
 
-Every package except `json_utils` and `phoenix_channels_client` has one
-folder per feature in `lib/src/`, and every feature folder has the same shape:
+Every package has one folder per feature in `lib/src/`, and every feature
+folder has the same shape:
 
 ```text
 lib/src/<feature>/
@@ -138,7 +135,7 @@ lib/src/<feature>/
 
 A feature only has the folders it needs. Code shared by several features is a
 feature of its own, and code that doesn't depend on the SDK, like JSON
-parsing, is a package of its own, like `json_utils`. No files sit directly in
+parsing, is a feature that imports no other, like `json`. No files sit directly in
 `lib/src/`, and there is no `support/`, `utils/`, `helpers/` or `extensions/`
 folder. Widgets and blocs sit in their folders, never at the root of a
 feature.
@@ -154,15 +151,17 @@ barrel:
 
 | Package | Feature | Layer | May import |
 | --- | --- | --- | --- |
-| `copilotkit` | `transport` | Data | — |
-| | `threads` | Data | — |
-| | `memories` | Data | — |
-| | `trajectory` | Data | — |
+| `copilotkit` | `json` | Data | — |
+| | `phoenix` | Data | — |
+| | `transport` | Data | `phoenix` |
+| | `threads` | Data | `phoenix` |
+| | `memories` | Data | `phoenix` |
+| | `trajectory` | Data | `phoenix` |
 | | `tools` | Domain | — |
 | | `context` | Domain | — |
 | | `messages` | Domain | — |
-| | `agent` | State | `messages`, `tools`, `json_utils` |
-| | `run` | Client | `transport`, `messages`, `agent`, `tools`, `context`, `json_utils` |
+| | `agent` | State | `messages`, `tools`, `json` |
+| | `run` | Client | `transport`, `messages`, `agent`, `tools`, `context`, `json` |
 | | `client` | Client | `run`, `transport`, `threads`, `memories`, `trajectory`, `messages`, `agent`, `tools`, `context` |
 | `copilotkit_flutter` | `client` | Presentation | the core |
 | | `agent`, `tools`, `context` | Presentation | `client`, the core |
@@ -194,13 +193,14 @@ nothing re-exports a file under `copilotkit`'s `lib/src/`.
 it, so every package or app that builds a schema declares `ack` in its
 `pubspec.yaml` and imports `package:ack/ack.dart` itself.
 
-`ag_ui` and `json_utils` are implementation details of `copilotkit`. No
-other package imports them, declares them in its `pubspec.yaml` or exports
-them, and `copilotkit` exports neither:
+`ag_ui`, `json` and `phoenix` are implementation details of `copilotkit`.
+No other package imports them, and `copilotkit` exports none of them:
 
-- `json_utils` is imported under `lib/src/` and `tool/` through
-  `package:json_utils/json_utils.dart`, and features convert to and from
+- `json` is imported under `lib/src/` and `tool/` through its barrel,
+  `package:copilotkit/src/json/json.dart`, and features convert to and from
   `Map<String, Object?>` at the call site.
+- `phoenix` is imported only by the data features that open channels:
+  `transport`, `threads`, `memories` and `trajectory`.
 - `ag_ui` is how the core talks to the runtime. The transport that speaks
   it is internal, and the message models convert to and from it with
   `@internal` members (`Message.fromAgUi`, `Message.toAgUi`). A public
@@ -313,7 +313,8 @@ lists only the `copilotkit_flutter` barrel, and the others find nothing:
 
 ```sh
 rg -n "^export 'package:" packages/*/lib
-rg -l "package:(ag_ui|json_utils)/" packages/copilotkit_flutter example
+rg -l "package:(ag_ui/|copilotkit/src/(json|phoenix)/)" -g "*.dart" \
+  packages/copilotkit_flutter example
 rg -l "package:ag_ui/" packages/copilotkit/lib/src \
   -g '!**/src/{transport,messages,agent,run}/**'
 ```

@@ -5,6 +5,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:copilotkit/src/phoenix/phoenix.dart';
 import 'package:copilotkit/src/threads/models/thread_metadata_event.dart';
 import 'package:copilotkit/src/threads/models/thread_page.dart';
 import 'package:copilotkit/src/threads/models/thread_record.dart';
@@ -13,7 +14,6 @@ import 'package:copilotkit/src/threads/models/threads_exception.dart';
 import 'package:copilotkit/src/threads/thread_metadata_listener.dart';
 import 'package:http/http.dart' as http;
 import 'package:meta/meta.dart';
-import 'package:phoenix_channels_client/phoenix_channels_client.dart';
 
 /// Lists, renames, archives, unarchives and deletes the threads of an agent,
 /// through the `/threads` routes of a Copilot Runtime, and follows changes to

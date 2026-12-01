@@ -1,13 +1,13 @@
 // cspell:ignore realtime
 import 'dart:async';
 
+import 'package:copilotkit/src/phoenix/phoenix.dart';
 import 'package:copilotkit/src/threads/models/thread_metadata_event.dart';
 import 'package:copilotkit/src/threads/models/thread_metadata_operation.dart';
 import 'package:copilotkit/src/threads/models/threads_error_code.dart';
 import 'package:copilotkit/src/threads/models/threads_exception.dart';
 import 'package:copilotkit/src/threads/thread_metadata_listener.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:phoenix_channels_client/phoenix_channels_client.dart';
 import 'package:test/test.dart';
 
 import '../../helpers/thread_metadata_fixture.dart';

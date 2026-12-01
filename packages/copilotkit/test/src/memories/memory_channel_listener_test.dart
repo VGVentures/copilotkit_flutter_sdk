@@ -3,8 +3,8 @@ import 'dart:async';
 
 import 'package:copilotkit/copilotkit.dart';
 import 'package:copilotkit/src/memories/memory_channel_listener.dart';
+import 'package:copilotkit/src/phoenix/phoenix.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:phoenix_channels_client/phoenix_channels_client.dart';
 import 'package:test/test.dart';
 
 import '../../helpers/memory_metadata_fixture.dart';

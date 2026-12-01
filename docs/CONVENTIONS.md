@@ -57,7 +57,7 @@ declarations. There are no extensions and no static helpers.
 - An SDK class named after the one thing it does, like an executor, a
   builder or a mapper, exposes that thing as `call`, so it is used as a
   function: `executor(tool, call, signal, responses: responses)`. A
-  general-purpose library like `json_utils` keeps the verbs of its domain
+  general-purpose class like the ones in `json` keeps the verbs of its domain
   instead: a parser parses, and a JSON Patch is applied. Any other method
   it has is `@internal`, like `AgentEventMapper.replaceMessages`, which
   lends the mapper's parser to `CopilotAgent.setMessages`.

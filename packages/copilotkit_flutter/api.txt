@@ -673,6 +673,10 @@ package:bloc/src/bloc.dart:
   Bloc (referenced)
 package:copilotkit/src/agent/agent_event_mapper.dart:
   AgentEventMapper (referenced)
+package:copilotkit/src/json/json_patcher.dart:
+  JsonPatcher (referenced)
+package:copilotkit/src/phoenix/phoenix_channels_client.dart:
+  PhoenixChannelsClient (referenced)
 package:copilotkit/src/trajectory/trajectory_session.dart:
   TrajectorySession (referenced)
 package:copilotkit/src/transport/agent_transport.dart:
@@ -692,9 +696,5 @@ package:flutter/src/widgets/navigator.dart:
   Route (referenced)
 package:http/src/client.dart:
   Client (referenced)
-package:json_utils/src/json_patcher.dart:
-  JsonPatcher (referenced)
-package:phoenix_channels_client/src/phoenix_channels_client.dart:
-  PhoenixChannelsClient (referenced)
 package:uuid/uuid.dart:
   Uuid (referenced)

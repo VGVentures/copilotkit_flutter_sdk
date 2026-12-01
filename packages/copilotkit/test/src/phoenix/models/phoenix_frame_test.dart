@@ -1,4 +1,4 @@
-import 'package:phoenix_channels_client/src/phoenix_frame.dart';
+import 'package:copilotkit/src/phoenix/models/phoenix_frame.dart';
 import 'package:test/test.dart';
 
 void main() {

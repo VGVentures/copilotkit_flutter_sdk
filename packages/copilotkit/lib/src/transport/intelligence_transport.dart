@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:developer' as developer;
 
 import 'package:ag_ui/ag_ui.dart';
+import 'package:copilotkit/src/phoenix/phoenix.dart';
 import 'package:copilotkit/src/transport/agent_transport.dart';
 import 'package:copilotkit/src/transport/intelligence_event_decoder.dart';
 import 'package:copilotkit/src/transport/models/intelligence_connect_credentials.dart';
@@ -15,7 +16,6 @@ import 'package:copilotkit/src/transport/runtime_info_client.dart';
 import 'package:copilotkit/src/transport/simple_input_mapper.dart';
 import 'package:http/http.dart' as http;
 import 'package:json_annotation/json_annotation.dart';
-import 'package:phoenix_channels_client/phoenix_channels_client.dart';
 
 /// [AgentTransport] over a Copilot Runtime with Intelligence turned on.
 ///
