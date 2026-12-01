@@ -317,6 +317,9 @@ class CopilotKitClient({
   /// the same trajectory again changes nothing; starting another stops this
   /// one. Each thread an agent runs on while capturing is linked to the
   /// trajectory.
+  ///
+  /// Experimental: trajectories are in early access on Intelligence, and
+  /// this API may change once it is tested against a live project.
   Future<String?> startTrajectory({String? trajectoryId}) =>
       _trajectory.start(trajectoryId: trajectoryId);
 

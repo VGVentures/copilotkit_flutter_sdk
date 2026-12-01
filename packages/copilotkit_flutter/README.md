@@ -123,6 +123,12 @@ is `false`.
 
 ## Learning from what the user does
 
+> [!WARNING]
+> Experimental. Learning captures a trajectory, which is in early access on
+> CopilotKit Intelligence and needs the project to be enabled for it.
+> Without that, capture stops after the refused join. See
+> [Trajectories](../copilotkit/README.md#trajectories).
+
 Set `learning` on `CopilotKit` to capture a trajectory for Automatic
 Learning while it is mounted, then say what to capture:
 

@@ -109,6 +109,13 @@ non-human-in-the-loop call is ignored. See
 
 ## Trajectories
 
+> [!WARNING]
+> Experimental. Trajectories are in early access on CopilotKit Intelligence
+> and need the project to be enabled for them. Without that, the channel
+> join is refused with `entitlement_unavailable` and capture stops. The
+> batch and receipt format is taken from CopilotKit's docs and hasn't been
+> tested against a live project yet, so it may change.
+
 A trajectory records what the user does in the app, for Automatic Learning:
 Intelligence links it to the threads the user ran and learns from both.
 
