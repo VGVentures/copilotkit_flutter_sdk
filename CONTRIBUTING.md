@@ -259,7 +259,9 @@ changelog and tags.
 [release-please](https://github.com/googleapis/release-please) reads the
 Conventional Commits merged to `main` and keeps one release pull request
 open per package that has releasable changes. Nobody edits versions or
-changelogs by hand.
+changelogs by hand. The one exception is the `0.1.0` entry of each
+changelog, written by hand for the first release and tagged by hand, so
+release-please starts from those tags.
 
 - **A release pull request** bumps the package's version in its
   `pubspec.yaml` and adds the new entries to its `CHANGELOG.md`. It
@@ -268,8 +270,11 @@ changelogs by hand.
   changelog and merges it. release-please then tags the merge commit as
   `<package>-v<version>`, for example `copilotkit-v0.1.1`, and creates a
   GitHub release. release-please never merges its own pull requests.
-- **Publishing is off.** The packages are `publish_to: none`, and nothing
-  is published to pub.dev yet.
+- **The tag publishes.** A `<package>-v<version>` tag starts that
+  package's publish workflow, which uploads it to pub.dev through
+  [automated publishing](https://dart.dev/tools/pub/automated-publishing):
+  GitHub's OIDC token, no stored credentials, and only from the `pub.dev`
+  environment. The packages are on the `verygood.ventures` publisher.
 
 ### Versions
 
