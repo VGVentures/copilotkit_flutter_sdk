@@ -13,7 +13,7 @@ Flutter widgets and blocs for the CopilotKit SDK.
 Install via `flutter pub add`:
 
 ```sh
-dart pub add copilotkit_flutter
+flutter pub add copilotkit_flutter
 ```
 
 ## Reading the agent below the client
