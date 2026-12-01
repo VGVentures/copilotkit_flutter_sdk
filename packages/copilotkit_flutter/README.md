@@ -18,13 +18,6 @@ Add agent chat, frontend tools, shared state and human-in-the-loop to a
 Flutter app. It re-exports
 [`copilotkit`](https://pub.dev/packages/copilotkit), the pure Dart core.
 
-<!-- prettier-ignore -->
-> [!WARNING]
-> This is a **beta** version of the official CopilotKit Flutter SDK. The API may
-> change between releases, and it is not yet recommended for production use.
-> Please [open an issue](https://github.com/VGVentures/copilotkit_flutter_sdk/issues)
-> if you run into a problem.
-
 ## Installation 💻
 
 Requires Flutter 3.47 or later.

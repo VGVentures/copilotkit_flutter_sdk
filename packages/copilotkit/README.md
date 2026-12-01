@@ -19,13 +19,6 @@ shared state and threads, with no Flutter dependency. For a Flutter app, use
 [`copilotkit_flutter`](https://pub.dev/packages/copilotkit_flutter), which
 re-exports this package.
 
-<!-- prettier-ignore -->
-> [!WARNING]
-> This is a **beta** version of the official CopilotKit Flutter SDK. The API may
-> change between releases, and it is not yet recommended for production use.
-> Please [open an issue](https://github.com/VGVentures/copilotkit_flutter_sdk/issues)
-> if you run into a problem.
-
 ## Installation 💻
 
 Requires Dart 3.13 or later.

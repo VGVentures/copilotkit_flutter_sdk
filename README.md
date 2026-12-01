@@ -19,13 +19,6 @@ agent on a Copilot Runtime over AG-UI: replies stream in, the agent calls tools
 that run in the app and render Flutter widgets in the chat, and it answers from
 data the app shares with it.
 
-<!-- prettier-ignore -->
-> [!WARNING]
-> This is a **beta** version of the official CopilotKit Flutter SDK. The API may
-> change between releases, and it is not yet recommended for production use.
-> Please [open an issue](https://github.com/VGVentures/copilotkit_flutter_sdk/issues)
-> if you run into a problem.
-
 ## Install from pub.dev
 
 To use the SDK in your app, add the Flutter package:
