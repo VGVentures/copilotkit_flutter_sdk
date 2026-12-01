@@ -16,6 +16,7 @@ overclaiming
 subschema
 subschemas
 themable
+verygood
 workstreams
 worktree
 jsonrepair
