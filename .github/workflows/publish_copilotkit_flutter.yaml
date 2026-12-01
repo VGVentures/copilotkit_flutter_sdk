@@ -1,0 +1,42 @@
+name: publish_copilotkit_flutter
+
+on:
+  push:
+    tags:
+      - "copilotkit_flutter-v[0-9]+.[0-9]+.[0-9]+*"
+
+jobs:
+  publish:
+    # Automated publishing on pub.dev accepts only this environment and the
+    # `copilotkit_flutter-v{{version}}` tag pattern. See CONTRIBUTING.md, "Releases".
+    environment: pub.dev
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # Required for authentication using OIDC
+    defaults:
+      run:
+        working-directory: packages/copilotkit_flutter
+    steps:
+      - name: 📚 Git Checkout
+        uses: actions/checkout@v7
+
+      # Sets up the OIDC token that `dart pub publish` uses.
+      - name: 🎯 Setup Dart
+        uses: dart-lang/setup-dart@v1
+
+      # The package resolves in a pub workspace that has Flutter packages, so
+      # publishing needs Flutter even for the pure Dart core.
+      - name: 🐦 Setup Flutter
+        uses: subosito/flutter-action@v2.23.0
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+
+      - name: 📦 Install Dependencies
+        run: flutter pub get
+
+      - name: 🌵 Dry Run
+        run: dart pub publish --dry-run
+
+      - name: 📢 Publish
+        run: dart pub publish --force
