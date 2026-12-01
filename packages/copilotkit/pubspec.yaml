@@ -1,7 +1,14 @@
 name: copilotkit
-description: Pure Dart core of the CopilotKit SDK.
+description: Pure Dart core of the CopilotKit SDK. Connects to a Copilot Runtime over AG-UI to run agents, frontend tools, shared state and threads.
 version: 0.1.0
 publish_to: none
+repository: https://github.com/VGVentures/copilotkit_flutter_sdk/tree/main/packages/copilotkit
+issue_tracker: https://github.com/VGVentures/copilotkit_flutter_sdk/issues
+topics:
+  - ai
+  - agents
+  - copilotkit
+  - ag-ui
 
 environment:
   sdk: ^3.13.0
@@ -10,7 +17,7 @@ resolution: workspace
 
 dependencies:
   ack: ^1.7.0
-  ag_ui: 0.3.0
+  ag_ui: ^0.3.0
   collection: ^1.19.1
   equatable: ">=2.1.0 <4.0.0"
   http: ^1.6.0
