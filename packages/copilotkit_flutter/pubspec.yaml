@@ -2,10 +2,18 @@ name: copilotkit_flutter
 description: Flutter widgets and blocs for the CopilotKit SDK.
 version: 0.1.0
 publish_to: none
+repository: https://github.com/VGVentures/copilotkit_flutter_sdk/tree/main/packages/copilotkit_flutter
+issue_tracker: https://github.com/VGVentures/copilotkit_flutter_sdk/issues
+topics:
+  - ai
+  - agents
+  - copilotkit
+  - ag-ui
+  - chat
 
 environment:
   sdk: ^3.13.0
-  flutter: ^3.47.0
+  flutter: ">=3.47.0"
 
 resolution: workspace
 
