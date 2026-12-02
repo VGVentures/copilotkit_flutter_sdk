@@ -2,6 +2,13 @@ environment:
   flutter: >=3.47.0
   sdk: ^3.13.0
 package:copilotkit_flutter/copilotkit_flutter.dart:
+  A2uiActivityRenderer (class extends StatelessWidget):
+    activityType (static const getter: String)
+    basicCatalogs (static getter: List<Catalog<ComponentImplementation, FunctionImplementation>>)
+    new (const constructor: A2uiActivityRenderer Function({List<Catalog<ComponentImplementation, FunctionImplementation>>? catalogs, required Widget child, Key? key}))
+    catalogs (getter: List<Catalog<ComponentImplementation, FunctionImplementation>>?)
+    child (getter: Widget)
+    build (method: Widget Function(BuildContext))
   ActivityMessage (class extends Message@1, final):
     new (const constructor: ActivityMessage Function({required String activityType, required Map<String, Object?> content, required String id}))
     activityType (getter: String)
@@ -686,6 +693,11 @@ dart:core:
   bool (referenced)
   double (referenced)
   int (referenced)
+package:a2ui_core/src/core/catalog.dart:
+  Catalog (referenced)
+  FunctionImplementation (referenced)
+package:a2ui_flutter/src/component_implementation.dart:
+  ComponentImplementation (referenced)
 package:ack/src/schemas/schema.dart:
   ObjectSchema (referenced)
 package:ag_ui/src/events/events.dart:
