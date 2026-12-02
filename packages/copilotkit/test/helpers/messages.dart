@@ -7,5 +7,5 @@ String? textOf(Message? message) => switch (message) {
   SystemMessage(:final content) => content,
   DeveloperMessage(:final content) => content,
   ToolMessage(:final content) => content,
-  UnsupportedMessage() || null => null,
+  ActivityMessage() || UnsupportedMessage() || null => null,
 };

@@ -35,11 +35,18 @@ dart pub add copilotkit
 
 The conversation is `CopilotAgentState.messages`, a list of `Message`s:
 `UserMessage`, `AssistantMessage` (text, tool calls or both),
-`SystemMessage`, `DeveloperMessage` and `ToolMessage`. They're
-`copilotkit` models: the SDK talks to the runtime over AG-UI, but doesn't
-expose `ag_ui` types, so apps don't depend on `ag_ui`. A message the SDK
-doesn't model, like reasoning, is kept as an `UnsupportedMessage` and sent
+`SystemMessage`, `DeveloperMessage`, `ToolMessage` and `ActivityMessage`.
+They're `copilotkit` models: the SDK talks to the runtime over AG-UI, but
+doesn't expose `ag_ui` types, so apps don't depend on `ag_ui`. A message the
+SDK doesn't model, like reasoning, is kept as an `UnsupportedMessage` and sent
 back to the runtime unchanged.
+
+An `ActivityMessage` is structured content from the agent, like an A2UI
+surface or a progress step: an `activityType` and a JSON object `content`
+whose shape that type defines. The agent creates it with `ACTIVITY_SNAPSHOT`
+and patches it with `ACTIVITY_DELTA` while the run streams. It is for the
+app to show: like the AG-UI TypeScript client, the SDK doesn't send activity
+messages back to the runtime.
 
 ```dart
 await client.runAgent(

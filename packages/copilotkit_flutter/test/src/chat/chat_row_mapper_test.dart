@@ -41,6 +41,30 @@ void main() {
       ]);
     });
 
+    test('shows every activity in place, whatever its type', () {
+      const surface = ActivityMessage(
+        id: 'act-1',
+        activityType: 'a2ui-surface',
+        content: {'status': 'building'},
+      );
+      const unknown = ActivityMessage(
+        id: 'act-2',
+        activityType: 'unknown',
+        content: {},
+      );
+
+      final rows = mapper(
+        agentState.copyWith(messages: [user, surface, assistant, unknown]),
+      );
+
+      expect(rows, [
+        const ChatMessageRow(user),
+        const ChatActivityRow(surface),
+        const ChatMessageRow(assistant),
+        const ChatActivityRow(unknown),
+      ]);
+    });
+
     test('shows tool calls after their message, even without text', () {
       const callOnly = AssistantMessage(
         id: 'a2',

@@ -242,6 +242,67 @@ void main() {
       });
     });
 
+    group(ActivityMessage, () {
+      const activity = ActivityMessage(
+        id: 'act',
+        activityType: 'progress',
+        content: {'step': 'drafting'},
+      );
+
+      test('supports value equality', () {
+        expect(
+          activity,
+          ActivityMessage(
+            id: 'act',
+            activityType: 'progress',
+            content: Map.of(const {'step': 'drafting'}),
+          ),
+        );
+        expect(
+          activity,
+          isNot(
+            const ActivityMessage(
+              id: 'act',
+              activityType: 'search',
+              content: {'step': 'drafting'},
+            ),
+          ),
+        );
+      });
+
+      group('copyWith', () {
+        test('keeps every field when nothing is passed', () {
+          expect(activity.copyWith(), activity);
+        });
+
+        test('replaces the given fields with an unmodifiable content', () {
+          final copy = activity.copyWith(
+            activityType: 'steps',
+            content: {'step': 'done'},
+          );
+
+          expect(
+            copy,
+            const ActivityMessage(
+              id: 'act',
+              activityType: 'steps',
+              content: {'step': 'done'},
+            ),
+          );
+          expect(() => copy.content['step'] = 'x', throwsUnsupportedError);
+        });
+      });
+
+      test('converts to an AG-UI activity message', () {
+        expect(activity.toAgUi().toJson(), {
+          'id': 'act',
+          'role': 'activity',
+          'activityType': 'progress',
+          'content': {'step': 'drafting'},
+        });
+      });
+    });
+
     group('AG-UI conversion', () {
       const toolCall = ag_ui.ToolCall(
         id: 'c1',
@@ -447,7 +508,6 @@ void main() {
         for (final kind in [
           'multimodal user',
           'assistant with a non-function tool call',
-          'activity',
         ]) {
           test('keeps the $kind message as an unsupported message', () {
             expect(
@@ -481,9 +541,28 @@ void main() {
           expect(Uuid.isValidUUID(fromString: message.id), isTrue);
         });
 
-        test('keeps the data of an unsupported message unmodifiable', () {
+        test('creates an activity message', () {
+          expect(
+            Message.fromAgUi(agUiMessages['activity']!),
+            const ActivityMessage(
+              id: 'm6',
+              activityType: 'search',
+              content: {'query': 'weather'},
+            ),
+          );
+        });
+
+        test('keeps the content of an activity message unmodifiable', () {
           final message =
-              Message.fromAgUi(agUiMessages['activity']!) as UnsupportedMessage;
+              Message.fromAgUi(agUiMessages['activity']!) as ActivityMessage;
+
+          expect(() => message.content['query'] = 'x', throwsUnsupportedError);
+        });
+
+        test('keeps the data of an unsupported message unmodifiable', () {
+          final message = Message.fromAgUi(
+            agUiMessages['reasoning']!,
+          ) as UnsupportedMessage;
 
           expect(() => message.data['id'] = 'x', throwsUnsupportedError);
         });
@@ -562,9 +641,18 @@ void main() {
         expect(const AssistantMessage(id: 'a').text, isNull);
       });
 
-      test('is null for tool results and unsupported messages', () {
+      test('is null for tool results, activities and unsupported '
+          'messages', () {
         expect(
           const ToolMessage(id: 't', content: 'ok', toolCallId: 'c').text,
+          isNull,
+        );
+        expect(
+          const ActivityMessage(
+            id: 'act',
+            activityType: 'progress',
+            content: {},
+          ).text,
           isNull,
         );
         expect(const UnsupportedMessage(id: 'x', data: {}).text, isNull);
@@ -591,9 +679,18 @@ void main() {
         );
       });
 
-      test('is null for tool results and unsupported messages', () {
+      test('is null for tool results, activities and unsupported '
+          'messages', () {
         expect(
           const ToolMessage(id: 't', content: 'ok', toolCallId: 'c').textRole,
+          isNull,
+        );
+        expect(
+          const ActivityMessage(
+            id: 'act',
+            activityType: 'progress',
+            content: {},
+          ).textRole,
           isNull,
         );
         expect(const UnsupportedMessage(id: 'x', data: {}).textRole, isNull);
@@ -661,11 +758,17 @@ void main() {
         );
       });
 
-      test('keeps tool results and unsupported messages', () {
+      test('keeps tool results, activities and unsupported messages', () {
         const tool = ToolMessage(id: 't', content: 'ok', toolCallId: 'c');
+        const activity = ActivityMessage(
+          id: 'act',
+          activityType: 'progress',
+          content: {},
+        );
         const unsupported = UnsupportedMessage(id: 'x', data: {});
 
         expect(tool.appended('!'), tool);
+        expect(activity.appended('!'), activity);
         expect(unsupported.appended('!'), unsupported);
       });
     });

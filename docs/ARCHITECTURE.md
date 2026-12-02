@@ -38,6 +38,8 @@ packages/copilotkit           pure Dart, no Flutter and no bloc
 packages/copilotkit_flutter   Flutter, re-exports copilotkit
   client      CopilotKit: provides the client to the widget tree, and
               starts its trajectory when `learning` is set
+  activities  ActivityRenderer, ActivityWidget: render the agent's
+              activity messages by activity type
   agent       CopilotAgentScope, AgentStateBuilder
   tools       CopilotTool, CopilotHumanInTheLoop, ToolRenderer,
               ToolCallWidget
@@ -164,6 +166,7 @@ barrel:
 | | `run` | Client | `transport`, `messages`, `agent`, `tools`, `context`, `json` |
 | | `client` | Client | `run`, `transport`, `threads`, `memories`, `trajectory`, `messages`, `agent`, `tools`, `context` |
 | `copilotkit_flutter` | `client` | Presentation | the core |
+| | `activities` | Presentation | the core |
 | | `agent`, `tools`, `context` | Presentation | `client`, the core |
 | | `chat` | Presentation | `client`, the core |
 | | `learning` | Presentation | `client`, `agent`, `tools`, the core |
@@ -265,6 +268,17 @@ every run. Props given to `runAgent` belong to its `Turn`: the turn's first
 run takes them and merges them over `properties`, and the runs after tool
 calls don't send them
 ([ADR 0017](adr/0017-run-scoped-forwarded-props.md)).
+
+Activity messages are the agent's structured content, like an A2UI
+surface, MCP App or progress step. `AgentEventMapper` adds or replaces one on
+an `ACTIVITY_SNAPSHOT` (with `replace: false` it only adds a missing one),
+patches its content with `JsonPatcher` on an `ACTIVITY_DELTA`, and keeps them
+typed in a `MESSAGES_SNAPSHOT`; a snapshot without any keeps the agent's own,
+as in the AG-UI TypeScript client. `RunInputBuilder` leaves them out of the
+run's messages: they are for the app, not the agent. In Flutter,
+`ChatRowMapper` turns each into a `ChatActivityRow`, and `ActivityWidget`
+renders it with the `ActivityRenderer` registered for its type, or not at
+all.
 
 An agent opened on an existing thread, or switched to one, gets its
 conversation back through `AgentRunner`'s `ThreadConnector`: it clears the

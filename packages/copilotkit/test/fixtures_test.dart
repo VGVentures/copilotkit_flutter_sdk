@@ -14,6 +14,9 @@ void main() {
       'dropped_connection',
       'connect_replay',
       'document_state_stream',
+      'activity_snapshots',
+      'activity_delta_merge',
+      'activity_messages_snapshot',
     ];
 
     for (final name in names) {
@@ -70,6 +73,38 @@ void main() {
         expect(document, startsWith(documents[index - 1]));
       }
       expect(fixture.events.last, isA<RunFinishedEvent>());
+    });
+
+    test('activity fixtures decode completely', () {
+      for (final name in [
+        'activity_snapshots',
+        'activity_delta_merge',
+        'activity_messages_snapshot',
+      ]) {
+        final fixture = loadFixture(name);
+
+        expect(fixture.isSynthetic, isTrue, reason: name);
+        expect(fixture.undecodable, isEmpty, reason: name);
+        expect(fixture.events.last, isA<RunFinishedEvent>(), reason: name);
+      }
+    });
+
+    test('activity_snapshots repeats createSurface in each painted '
+        'snapshot', () {
+      final contents = [
+        for (final event in loadFixture(
+          'activity_snapshots',
+        ).events.whereType<ActivitySnapshotEvent>())
+          event.content! as Map<String, Object?>,
+      ];
+
+      expect(contents.first, {'status': 'building'});
+      for (final content in contents.skip(1)) {
+        expect(
+          (content['a2ui_operations']! as List<Object?>).first,
+          containsPair('createSurface', isA<Map<String, Object?>>()),
+        );
+      }
     });
 
     test('dropped_connection ends without a terminal event', () {

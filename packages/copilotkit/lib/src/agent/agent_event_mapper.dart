@@ -10,7 +10,8 @@ class const AgentEventMapper({
   /// Parses the streamed arguments of tool calls.
   final PartialJsonParser _parser = const PartialJsonParser(),
 
-  /// Applies `StateDelta` patches to the shared state.
+  /// Applies `STATE_DELTA` patches to the shared state and `ACTIVITY_DELTA`
+  /// patches to activity messages.
   final JsonPatcher _patcher = const JsonPatcher(),
 }) {
   /// Creates a mapper.
@@ -64,9 +65,29 @@ class const AgentEventMapper({
       ag_ui.StateSnapshotEvent(snapshot: final Map<String, Object?> json) =>
         state.sharedStateReplaced(json),
       ag_ui.StateDeltaEvent() => _applyStateDelta(state, event),
-      ag_ui.MessagesSnapshotEvent(:final messages) => replaceMessages(state, [
-        for (final message in messages) Message.fromAgUi(message),
-      ]),
+      ag_ui.MessagesSnapshotEvent(:final messages) => replaceMessages(
+        state,
+        state.messagesFromSnapshot([
+          for (final message in messages) Message.fromAgUi(message),
+        ]),
+      ),
+      // An activity's content is always a JSON object, so a snapshot of any
+      // other JSON value is dropped, like a delta that doesn't apply.
+      ag_ui.ActivitySnapshotEvent(
+        :final messageId,
+        :final activityType,
+        :final Map<String, Object?> content,
+        :final replace,
+      ) =>
+        state.activitySnapshotApplied(
+          ActivityMessage(
+            id: messageId,
+            activityType: activityType,
+            content: Map.unmodifiable(content),
+          ),
+          replace: replace,
+        ),
+      ag_ui.ActivityDeltaEvent() => _applyActivityDelta(state, event),
       _ => state,
     };
   }
@@ -133,6 +154,27 @@ class const AgentEventMapper({
     try {
       return state.sharedStateReplaced(
         _patcher.apply(state.sharedState?.toJson() ?? const {}, event.delta),
+      );
+    } on FormatException {
+      return state;
+    }
+  }
+
+  /// Patches the content of the activity message that [event] names with
+  /// its JSON Patch.
+  ///
+  /// A delta for a message that isn't an activity, or that doesn't apply,
+  /// is dropped, as in the AG-UI TypeScript client.
+  CopilotAgentState _applyActivityDelta(
+    CopilotAgentState state,
+    ag_ui.ActivityDeltaEvent event,
+  ) {
+    try {
+      return state.activityPatched(
+        event.messageId,
+        event.activityType,
+        event.patch,
+        patch: _patcher.apply,
       );
     } on FormatException {
       return state;

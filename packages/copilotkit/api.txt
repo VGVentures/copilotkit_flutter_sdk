@@ -1,6 +1,13 @@
 environment:
   sdk: ^3.13.0
 package:copilotkit/copilotkit.dart:
+  ActivityMessage (class extends Message@1, final):
+    new (const constructor: ActivityMessage Function({required String activityType, required Map<String, Object?> content, required String id}))
+    activityType (getter: String)
+    content (getter: Map<String, Object?>)
+    props (getter: List<Object?>)
+    copyWith (method: ActivityMessage Function({String? activityType, Map<String, Object?>? content}), internal)
+    toAgUi (method: Message@2 Function(), internal)
   AgentContextEntry (class extends Equatable):
     new (constructor: AgentContextEntry Function({required String description, String? id, required Map<String, Object?> value}))
     description (getter: String)
@@ -63,9 +70,12 @@ package:copilotkit/copilotkit.dart:
     toolCalls (getter: List<ToolCallView>)
     toolCallsById (getter: Map<String, ToolCallView>)
     toolResults (getter: Map<String, String>, internal)
+    activityPatched (method: CopilotAgentState Function(String, String, List<Map<String, Object?>>, {required Map<String, Object?> Function(Map<String, Object?>, List<Map<String, Object?>>) patch}), internal)
+    activitySnapshotApplied (method: CopilotAgentState Function(ActivityMessage, {required bool replace}), internal)
     anyToolCall (method: bool Function(String), internal)
     copyWith (method: CopilotAgentState Function({Object? Function()? error, bool? isRunning, List<Message@1>? messages, SharedState? Function()? sharedState, List<ToolCallView>? toolCalls}))
     messageAdded (method: CopilotAgentState Function(Message@1), internal)
+    messagesFromSnapshot (method: List<Message@1> Function(List<Message@1>), internal)
     messagesReplaced (method: CopilotAgentState Function(List<Message@1>, {required Map<String, Object?> Function(String) parse}), internal)
     messagesWithMissing (method: List<Message@1> Function(Iterable<Message@2>), internal)
     sharedStateReplaced (method: CopilotAgentState Function(Map<String, Object?>?), internal)
@@ -217,7 +227,7 @@ package:copilotkit/copilotkit.dart:
     message (getter: String)
     props (getter: List<Object?>)
     toString (method: String Function())
-  Message@1 (class extends Equatable, sealed (immediate subtypes: AssistantMessage, DeveloperMessage, SystemMessage, ToolMessage, UnsupportedMessage, UserMessage)):
+  Message@1 (class extends Equatable, sealed (immediate subtypes: ActivityMessage, AssistantMessage, DeveloperMessage, SystemMessage, ToolMessage, UnsupportedMessage, UserMessage)):
     fromAgUi (constructor: Message@1 Function(Message@2), internal)
     fromRole (constructor: Message@1 Function(TextMessageRole, {required String content, required String id, String? name}), internal)
     id (getter: String)

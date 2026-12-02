@@ -63,6 +63,9 @@ class MessageList extends StatelessWidget {
               ),
             ChatMessageRow() => const SizedBox.shrink(),
             ChatToolCallRow(:final call) => ToolCallWidget(call: call),
+            ChatActivityRow(:final activity) => ActivityWidget(
+              activity: activity,
+            ),
           },
       ],
     );
