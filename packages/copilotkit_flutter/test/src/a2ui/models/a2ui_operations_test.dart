@@ -161,6 +161,75 @@ void main() {
       });
     });
 
+    group('by surface', () {
+      const operations = A2uiOperations([
+        {
+          'version': 'v0.9',
+          'createSurface': {'surfaceId': 'a', 'catalogId': 'catalog-a'},
+        },
+        {
+          'version': 'v0.9',
+          'updateDataModel': {'surfaceId': 'b', 'path': '/', 'value': 1},
+        },
+        {'version': 'v0.9'},
+        {
+          'version': 'v0.9',
+          'deleteSurface': {'surfaceId': 'a'},
+        },
+      ]);
+
+      test('lists the surfaces in the order they first appear', () {
+        expect(operations.surfaceIds, ['a', 'b', null]);
+      });
+
+      test('keeps the envelopes of one surface', () {
+        expect(operations.forSurface('a').envelopes, [
+          operations.envelopes[0],
+          operations.envelopes[3],
+        ]);
+        expect(operations.forSurface(null).envelopes, [
+          operations.envelopes[2],
+        ]);
+      });
+
+      test('reads the createSurface and its catalog', () {
+        expect(operations.createsSurface, isTrue);
+        expect(operations.catalogId, 'catalog-a');
+        expect(operations.forSurface('b').createsSurface, isFalse);
+        expect(operations.forSurface('b').catalogId, isNull);
+      });
+
+      test('drops the createSurface', () {
+        expect(operations.withoutCreateSurface.envelopes, [
+          ...operations.envelopes.skip(1),
+        ]);
+      });
+
+      test('gives the same canonical JSON whatever the key order', () {
+        final reordered = A2uiOperations([
+          for (final envelope in operations.envelopes)
+            Map.fromEntries(envelope.entries.toList().reversed),
+        ]);
+
+        expect(reordered.canonicalJson, operations.canonicalJson);
+        expect(
+          operations.forSurface('a').canonicalJson,
+          isNot(operations.canonicalJson),
+        );
+        expect(
+          const A2uiOperations([
+            {
+              'b': [
+                {'d': 1, 'c': 2},
+              ],
+              'a': null,
+            },
+          ]).canonicalJson,
+          '[{"a":null,"b":[{"c":2,"d":1}]}]',
+        );
+      });
+    });
+
     test('supports value equality', () {
       final activities = loadA2uiActivities('activity_snapshots');
 

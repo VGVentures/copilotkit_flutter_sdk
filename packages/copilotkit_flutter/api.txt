@@ -2,13 +2,14 @@ environment:
   flutter: >=3.47.0
   sdk: ^3.13.0
 package:copilotkit_flutter/copilotkit_flutter.dart:
-  A2uiActivityRenderer (class extends StatelessWidget):
+  A2uiActivityRenderer (class extends StatefulWidget):
     activityType (static const getter: String)
     basicCatalogs (static getter: List<Catalog<ComponentImplementation, FunctionImplementation>>)
+    maybeOf (static method: A2uiSurfaceRegistry? Function(BuildContext, {CopilotAgent? agent}))
     new (const constructor: A2uiActivityRenderer Function({List<Catalog<ComponentImplementation, FunctionImplementation>>? catalogs, required Widget child, Key? key}))
     catalogs (getter: List<Catalog<ComponentImplementation, FunctionImplementation>>?)
     child (getter: Widget)
-    build (method: Widget Function(BuildContext))
+    createState (method: State<A2uiActivityRenderer> Function())
   A2uiCatalogSchema (class extends Equatable):
     catalogAvailableProperty (static const getter: String)
     description (static const getter: String)
@@ -25,6 +26,34 @@ package:copilotkit_flutter/copilotkit_flutter.dart:
     values (static const getter: List<A2uiProtocol>)
     accepts (method: bool Function(Catalog<ComponentApi, FunctionApi>))
     schemaOf (method: Map<String, Object?> Function(Catalog<ComponentApi, FunctionApi>))
+  A2uiSurfaceEntry (class extends Equatable):
+    new (const constructor: A2uiSurfaceEntry Function({bool isSuperseded, required String lastUpdatedMessageId, required String ownerMessageId, required SurfaceModel<ComponentImplementation> surface}))
+    isSuperseded (getter: bool)
+    lastUpdatedMessageId (getter: String)
+    ownerMessageId (getter: String)
+    props (getter: List<Object?>)
+    surface (getter: SurfaceModel<ComponentImplementation>)
+    surfaceId (getter: String)
+  A2uiSurfaceError (class extends Equatable):
+    new (const constructor: A2uiSurfaceError Function({required A2uiError error, required String messageId, StackTrace? stackTrace, String? surfaceId}))
+    error (getter: A2uiError)
+    messageId (getter: String)
+    props (getter: List<Object?>)
+    stackTrace (getter: StackTrace?)
+    surfaceId (getter: String?)
+  A2uiSurfaceRegistry (class extends Object):
+    new (constructor: A2uiSurfaceRegistry Function({required CopilotAgent agent, required List<Catalog<ComponentImplementation, FunctionImplementation>> catalogs, void Function(A2uiSurfaceError)? onError}))
+    errors (getter: Stream<A2uiSurfaceError>)
+    isClosed (getter: bool)
+    stream (getter: Stream<Map<String, A2uiSurfaceEntry>>)
+    surfaces (getter: Map<String, A2uiSurfaceEntry>)
+    close (method: Future<void> Function())
+  A2uiSurfaceView (class extends StatefulWidget):
+    new (const constructor: A2uiSurfaceView Function({CopilotAgent? agent, Key? key, Widget placeholder, required String surfaceId}))
+    agent (getter: CopilotAgent?)
+    placeholder (getter: Widget)
+    surfaceId (getter: String)
+    createState (method: State<A2uiSurfaceView> Function())
   ActivityMessage (class extends Message@1, final):
     new (const constructor: ActivityMessage Function({required String activityType, required Map<String, Object?> content, required String id}))
     activityType (getter: String)
@@ -723,6 +752,10 @@ package:a2ui_core/src/core/catalog.dart:
   ComponentApi (referenced)
   FunctionApi (referenced)
   FunctionImplementation (referenced)
+package:a2ui_core/src/core/surface_model.dart:
+  SurfaceModel (referenced)
+package:a2ui_core/src/primitives/errors.dart:
+  A2uiError (referenced)
 package:a2ui_flutter/src/component_implementation.dart:
   ComponentImplementation (referenced)
 package:ack/src/schemas/schema.dart:

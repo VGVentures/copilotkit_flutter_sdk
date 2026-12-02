@@ -72,8 +72,21 @@ void main() {
 
     testWidgets('renders the surfaces in its child', (tester) async {
       final activity = loadA2uiActivities('activity_snapshots').last;
+      final realClient = CopilotKitClient(
+        runtimeUrl: Uri.parse('http://runtime.test'),
+      );
+      addTearDown(realClient.close);
+      realClient.agent('default').setMessages([activity]);
 
-      await tester.pumpWidget(build(child: ActivityWidget(activity: activity)));
+      await tester.pumpWidget(
+        build(
+          withClient: realClient,
+          child: CopilotAgentScope(
+            agentId: 'default',
+            child: ActivityWidget(activity: activity),
+          ),
+        ),
+      );
 
       expect(find.text('Lima'), findsOneWidget);
     });

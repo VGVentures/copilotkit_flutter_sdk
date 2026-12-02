@@ -1,7 +1,13 @@
-export 'a2ui_activity_surfaces.dart';
+export 'a2ui_surface_registries.dart';
+export 'a2ui_surface_registry.dart';
 export 'models/a2ui_catalog_schema.dart';
 export 'models/a2ui_operations.dart';
 export 'models/a2ui_protocol.dart';
+export 'models/a2ui_surface_entry.dart';
+export 'models/a2ui_surface_error.dart';
 export 'widgets/a2ui_activity_renderer.dart';
 export 'widgets/a2ui_activity_view.dart';
+export 'widgets/a2ui_surface_registry_scope.dart';
+export 'widgets/a2ui_surface_view.dart';
+export 'widgets/a2ui_surfaces_builder.dart';
 export 'widgets/copilot_a2ui.dart';
