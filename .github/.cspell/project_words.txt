@@ -3,7 +3,6 @@ copilotcloud
 copilotkit
 Cupertino
 dorny
-fvmrc
 gorhom
 HITL
 hotspot

@@ -31,7 +31,6 @@ jobs:
           filters: |
             shared: &shared
               - .github/workflows/main.yaml
-              - .fvmrc
               - pubspec.yaml
               - pubspec.lock
             copilotkit:
@@ -52,7 +51,7 @@ jobs:
     uses: VeryGoodOpenSource/very_good_workflows/.github/workflows/flutter_package.yml@v2
     with:
       working_directory: packages/copilotkit
-      flutter_version_file: .fvmrc
+      flutter_version: "3.47.x"
       min_coverage: 100
       coverage_excludes: '**/*.g.dart'
 
@@ -62,7 +61,7 @@ jobs:
     uses: VeryGoodOpenSource/very_good_workflows/.github/workflows/flutter_package.yml@v2
     with:
       working_directory: packages/copilotkit_flutter
-      flutter_version_file: .fvmrc
+      flutter_version: "3.47.x"
       min_coverage: 100
 
   example:
@@ -71,7 +70,7 @@ jobs:
     uses: VeryGoodOpenSource/very_good_workflows/.github/workflows/flutter_package.yml@v2
     with:
       working_directory: example
-      flutter_version_file: .fvmrc
+      flutter_version: "3.47.x"
       min_coverage: 100
       coverage_excludes: '**/*.g.dart'
 
@@ -93,7 +92,8 @@ jobs:
       - name: 🐦 Setup Flutter
         uses: subosito/flutter-action@v2.23.0
         with:
-          flutter-version-file: .fvmrc
+          flutter-version: "3.47.x"
+          channel: stable
           cache: true
 
       - name: 📦 Install Dependencies
@@ -117,7 +117,8 @@ jobs:
       - name: 🐦 Setup Flutter
         uses: subosito/flutter-action@v2.23.0
         with:
-          flutter-version-file: .fvmrc
+          flutter-version: "3.47.x"
+          channel: stable
           cache: true
 
       - name: 📦 Install Dependencies
@@ -138,7 +139,8 @@ jobs:
       - name: 🐦 Setup Flutter
         uses: subosito/flutter-action@v2.23.0
         with:
-          flutter-version-file: .fvmrc
+          flutter-version: "3.47.x"
+          channel: stable
           cache: true
 
       - name: 📦 Install Dependencies

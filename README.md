@@ -1,7 +1,11 @@
 # CopilotKit Flutter SDK
 
-[![Very Good Ventures][logo_black]][very_good_ventures_link_light]
-[![Very Good Ventures][logo_white]][very_good_ventures_link_dark]
+<a href="https://verygood.ventures">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/VGVentures/copilotkit_flutter_sdk/main/docs/assets/vgv_logo_light.svg">
+    <img alt="Very Good Ventures" src="https://raw.githubusercontent.com/VGVentures/copilotkit_flutter_sdk/main/docs/assets/vgv_logo_dark.svg" width="300">
+  </picture>
+</a>
 
 Developed with 💙 by [Very Good Ventures][very_good_ventures_link] 🦄
 
@@ -13,11 +17,10 @@ Developed with 💙 by [Very Good Ventures][very_good_ventures_link] 🦄
 
 ---
 
-This repository holds the Flutter SDK for [CopilotKit](https://copilotkit.ai),
-a port of the CopilotKit React Native SDK. A Flutter app uses it to chat with an
-agent on a Copilot Runtime over AG-UI: replies stream in, the agent calls tools
-that run in the app and render Flutter widgets in the chat, and it answers from
-data the app shares with it.
+This repository holds the Flutter SDK for [CopilotKit](https://copilotkit.ai).
+A Flutter app uses it to chat with an agent on a Copilot Runtime over AG-UI:
+replies stream in, the agent calls tools that run in the app and render Flutter
+widgets in the chat, and it answers from data the app shares with it.
 
 ## Install from pub.dev
 
@@ -43,10 +46,9 @@ a simulator, emulator, or device.
 
 ## Prerequisites
 
-Install these tools before you start. Flutter itself is pinned by `.fvmrc`, so
-you install it through FVM.
+Install these tools before you start.
 
-- [FVM](https://fvm.app) (Flutter Version Management).
+- [Flutter](https://docs.flutter.dev/get-started/install) 3.47 or later.
 - Xcode for iOS, Android Studio (Android SDK) for Android, or both.
 - Node.js 20 or later, for the local Copilot Runtime.
 - An API key for a supported model provider: OpenAI (the default), Google
@@ -57,12 +59,10 @@ you install it through FVM.
 Follow these steps from the repository root. The runtime and the app run in two
 separate terminals.
 
-1. Install the pinned Flutter version and fetch the dependencies of every
-   package:
+1. Fetch the dependencies of every package:
 
    ```sh
-   fvm install
-   fvm flutter pub get
+   flutter pub get
    ```
 
 2. In a first terminal, export your model key and start the local runtime:
@@ -87,7 +87,7 @@ separate terminals.
 
    ```sh
    cd example
-   fvm flutter run --dart-define=RUNTIME_URL=http://localhost:8200/api/copilotkit
+   flutter run --dart-define=RUNTIME_URL=http://localhost:8200/api/copilotkit
    ```
 
    | Target | Runtime URL |
@@ -175,12 +175,8 @@ Released under the [MIT License](LICENSE).
 [coverage_badge]: https://raw.githubusercontent.com/VGVentures/copilotkit_flutter_sdk/main/coverage_badge.svg
 [license_badge]: https://img.shields.io/badge/license-MIT-blue.svg
 [license_link]: https://opensource.org/licenses/MIT
-[logo_black]: https://raw.githubusercontent.com/VGVentures/very_good_brand/main/styles/README/vgv_logo_black.png#gh-light-mode-only
-[logo_white]: https://raw.githubusercontent.com/VGVentures/very_good_brand/main/styles/README/vgv_logo_white.png#gh-dark-mode-only
 [pub_badge]: https://img.shields.io/pub/v/copilotkit_flutter.svg
 [pub_link]: https://pub.dev/packages/copilotkit_flutter
 [very_good_analysis_badge]: https://img.shields.io/badge/style-very_good_analysis-B22C89.svg
 [very_good_analysis_link]: https://pub.dev/packages/very_good_analysis
 [very_good_ventures_link]: https://verygood.ventures
-[very_good_ventures_link_dark]: https://verygood.ventures#gh-dark-mode-only
-[very_good_ventures_link_light]: https://verygood.ventures#gh-light-mode-only

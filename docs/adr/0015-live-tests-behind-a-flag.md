@@ -30,11 +30,11 @@ are a local check before a release or after a runtime upgrade:
 ```sh
 cd packages/copilotkit
 COPILOTKIT_LIVE_RUNTIME_URL=http://localhost:8200/api/copilotkit \
-  fvm dart run test/live_test.dart
+  dart run test/live_test.dart
 ```
 
 The file runs as a script because `very_good test` passes no environment
-variable to a test it can't also pass to the others. `fvm dart test` works
+variable to a test it can't also pass to the others. `dart test` works
 too.
 
 One thread serves the whole file: `setUpAll` opens it and runs one turn, and

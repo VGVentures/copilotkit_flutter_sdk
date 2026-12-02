@@ -26,4 +26,4 @@ jobs:
   license_check:
     uses: VeryGoodOpenSource/very_good_workflows/.github/workflows/license_check.yml@v2
     with:
-      flutter_version_file: .fvmrc
+      flutter_version: "3.47.x"
