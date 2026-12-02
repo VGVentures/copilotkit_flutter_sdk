@@ -8,7 +8,9 @@ import 'package:uuid/uuid.dart';
 ///
 /// Sealed: switch over it to handle every kind of message. Messages the SDK
 /// doesn't model, e.g. reasoning, are kept as an [UnsupportedMessage] so they
-/// go back to the runtime unchanged.
+/// go back to the runtime unchanged. An [ActivityMessage] is the agent's
+/// structured content, like a UI surface, and never goes back to the
+/// runtime.
 sealed class Message extends Equatable {
   const new({required this.id});
 
@@ -60,6 +62,12 @@ sealed class Message extends Equatable {
         error: message.error,
         encryptedValue: message.encryptedValue,
       ),
+      ag_ui.ActivityMessage(:final activityType, :final activityContent) =>
+        ActivityMessage(
+          id: id,
+          activityType: activityType,
+          content: Map.unmodifiable(activityContent),
+        ),
       _ => UnsupportedMessage(id: id, data: Map.unmodifiable(message.toJson())),
     };
   }
@@ -100,31 +108,31 @@ sealed class Message extends Equatable {
   /// Text of the message, or `null` when it has none.
   ///
   /// The text of a user, system or developer message, and the text of an
-  /// assistant message if it has any. Tool results and unsupported messages
-  /// have no text.
+  /// assistant message if it has any. Tool results, activities and
+  /// unsupported messages have no text.
   String? get text => switch (this) {
     UserMessage(:final content) ||
     SystemMessage(:final content) ||
     DeveloperMessage(:final content) => content,
     AssistantMessage(:final content) => content,
-    ToolMessage() || UnsupportedMessage() => null,
+    ToolMessage() || ActivityMessage() || UnsupportedMessage() => null,
   };
 
   /// The AG-UI role of the author of a text message, or `null` for a tool
-  /// result or an unsupported message.
+  /// result, an activity or an unsupported message.
   @internal
   ag_ui.TextMessageRole? get textRole => switch (this) {
     AssistantMessage() => ag_ui.TextMessageRole.assistant,
     UserMessage() => ag_ui.TextMessageRole.user,
     SystemMessage() => ag_ui.TextMessageRole.system,
     DeveloperMessage() => ag_ui.TextMessageRole.developer,
-    ToolMessage() || UnsupportedMessage() => null,
+    ToolMessage() || ActivityMessage() || UnsupportedMessage() => null,
   };
 
   /// Returns this message with [delta] appended to its text.
   ///
-  /// A tool result or an unsupported message has no text, so it is returned
-  /// unchanged.
+  /// A tool result, an activity or an unsupported message has no text, so
+  /// it is returned unchanged.
   @internal
   Message appended(String delta) => switch (this) {
     final UserMessage message => message.copyWith(
@@ -139,7 +147,7 @@ sealed class Message extends Equatable {
     final DeveloperMessage message => message.copyWith(
       content: '${message.content}$delta',
     ),
-    ToolMessage() || UnsupportedMessage() => this,
+    ToolMessage() || ActivityMessage() || UnsupportedMessage() => this,
   };
 
   /// This message as an AG-UI message.
@@ -373,8 +381,61 @@ final class const ToolMessage({
   List<Object?> get props => [id, content, toolCallId, error, encryptedValue];
 }
 
-/// A message the SDK doesn't model, e.g. reasoning, activity or a user
-/// message with images.
+/// An activity of the agent, like a UI surface it shows or a step it is
+/// working on: structured [content] instead of text.
+///
+/// The agent creates it with an `ACTIVITY_SNAPSHOT` event and changes it
+/// with `ACTIVITY_DELTA` JSON Patches, so it can change while the run
+/// streams, and it comes back in a `MESSAGES_SNAPSHOT` when the runtime
+/// keeps it. What [content] holds depends on [activityType]; the SDK doesn't
+/// read it.
+///
+/// It is the app's to show, not the agent's to read: like the AG-UI
+/// TypeScript client, the SDK leaves activity messages out of the messages
+/// it sends with a run.
+final class const ActivityMessage({
+  required super.id,
+
+  /// The kind of activity, e.g. `a2ui-surface`, which says what [content]
+  /// holds and how to render it.
+  required final String activityType,
+
+  /// The activity's data, a JSON object whose shape [activityType] defines.
+  ///
+  /// Unmodifiable in every message the SDK produces; a map passed to this
+  /// constructor is kept as it is.
+  required final Map<String, Object?> content,
+}) extends Message {
+  /// Creates an activity of the kind [activityType] that holds [content].
+  this;
+
+  /// Returns a copy with the given fields replaced.
+  ///
+  /// The map passed as [content] is copied into an unmodifiable map.
+  @internal
+  ActivityMessage copyWith({
+    String? activityType,
+    Map<String, Object?>? content,
+  }) => ActivityMessage(
+    id: id,
+    activityType: activityType ?? this.activityType,
+    content: content == null ? this.content : Map.unmodifiable(content),
+  );
+
+  @override
+  @internal
+  ag_ui.Message toAgUi() => ag_ui.ActivityMessage(
+    id: id,
+    activityType: activityType,
+    activityContent: content,
+  );
+
+  @override
+  List<Object?> get props => [id, activityType, content];
+}
+
+/// A message the SDK doesn't model, e.g. reasoning or a user message with
+/// images.
 ///
 /// Kept so the conversation goes back to the runtime unchanged; chat UIs
 /// usually skip it.

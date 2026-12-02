@@ -403,6 +403,93 @@ void main() {
         ]);
       });
 
+      test('activitySnapshotApplied adds, replaces or keeps a message', () {
+        const activity = ActivityMessage(
+          id: 'act',
+          activityType: 'progress',
+          content: {'step': 'drafting'},
+        );
+        const replacement = ActivityMessage(
+          id: 'act',
+          activityType: 'progress',
+          content: {'step': 'done'},
+        );
+        final state = empty.activitySnapshotApplied(activity, replace: false);
+
+        expect(state.messages, const [activity]);
+        expect(
+          state.activitySnapshotApplied(replacement, replace: true).messages,
+          const [replacement],
+        );
+        expect(
+          state.activitySnapshotApplied(replacement, replace: false),
+          state,
+        );
+      });
+
+      test('activityPatched patches the content with patch', () {
+        final state = empty
+            .messageAdded(const UserMessage(id: 'u1', content: 'Hi'))
+            .messageAdded(
+              const ActivityMessage(
+                id: 'act',
+                activityType: 'progress',
+                content: {'step': 'drafting'},
+              ),
+            );
+        Map<String, Object?> patch(
+          Map<String, Object?> document,
+          List<Map<String, Object?>> operations,
+        ) => {...document, 'ops': operations.length};
+
+        expect(
+          state
+              .activityPatched('act', 'steps', const [{}], patch: patch)
+              .messages
+              .last,
+          const ActivityMessage(
+            id: 'act',
+            activityType: 'steps',
+            content: {'step': 'drafting', 'ops': 1},
+          ),
+        );
+        expect(
+          state.activityPatched('u1', 'steps', const [], patch: patch),
+          state,
+        );
+        expect(
+          state.activityPatched('missing', 'steps', const [], patch: patch),
+          state,
+        );
+      });
+
+      test('messagesFromSnapshot is the snapshot unless it keeps local '
+          'activities', () {
+        const user = UserMessage(id: 'u1', content: 'Hi');
+        const activity = ActivityMessage(
+          id: 'act',
+          activityType: 'progress',
+          content: {},
+        );
+        const snapshot = <Message>[user];
+
+        expect(empty.messagesFromSnapshot(snapshot), snapshot);
+        expect(
+          empty.messageAdded(activity).messagesFromSnapshot(const [
+            user,
+            ActivityMessage(id: 'other', activityType: 'progress', content: {}),
+          ]),
+          const [
+            user,
+            ActivityMessage(id: 'other', activityType: 'progress', content: {}),
+          ],
+        );
+        expect(
+          empty.messageAdded(activity).messagesFromSnapshot(snapshot),
+          const [activity, user],
+        );
+      });
+
       test('sharedStateReplaced sets an unmodifiable state, or clears it', () {
         final state = empty.sharedStateReplaced({'a': 1});
 

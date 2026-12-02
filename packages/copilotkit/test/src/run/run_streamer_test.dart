@@ -327,7 +327,8 @@ void main() {
           ]);
 
           expect(await stream(), RunResult.finished);
-          expect(textOf(agent.state.messages.single), 'Hello');
+          expect(textOf(agent.state.messages.first), 'Hello');
+          expect(agent.state.messages.last, isA<ActivityMessage>());
           expect(errors, isEmpty);
         },
       );
@@ -357,9 +358,10 @@ void main() {
 
         expect(await stream(), RunResult.finished);
         expect(
-          textOf(agent.state.messages.single),
+          textOf(agent.state.messages.last),
           'Hello! Wonderful to meet you.',
         );
+        expect(agent.state.messages.first, isA<ActivityMessage>());
         expect(errors, isEmpty);
       });
 

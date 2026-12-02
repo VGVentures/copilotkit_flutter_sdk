@@ -33,7 +33,12 @@ void main() {
               child: ToolRenderer(
                 name: '*',
                 builder: (context, call) => Text('tool ${call.name}'),
-                child: const MessageList(),
+                child: ActivityRenderer(
+                  activityType: 'progress',
+                  builder: (context, activity) =>
+                      Text('step ${activity.content['step']}'),
+                  child: const MessageList(),
+                ),
               ),
             ),
           ),
@@ -135,6 +140,26 @@ void main() {
       await pump(tester);
 
       expect(find.text('tool showWeather'), findsOneWidget);
+    });
+
+    testWidgets('renders activities inline', (tester) async {
+      when(() => bloc.state).thenReturn(
+        const CopilotChatState(
+          rows: [
+            ChatActivityRow(
+              ActivityMessage(
+                id: 'act-1',
+                activityType: 'progress',
+                content: {'step': 'drafting'},
+              ),
+            ),
+          ],
+        ),
+      );
+
+      await pump(tester);
+
+      expect(find.text('step drafting'), findsOneWidget);
     });
 
     group('auto-scroll', () {

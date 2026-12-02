@@ -10,7 +10,9 @@ class const ChatRowMapper() {
   ///
   /// User and assistant messages with text become [ChatMessageRow]s; each
   /// tool call on an assistant message follows it as a [ChatToolCallRow].
-  /// Tool results, system, developer and unsupported messages are not shown.
+  /// Each activity message becomes a [ChatActivityRow], whatever its type:
+  /// the renderer decides which types show. Tool results, system, developer
+  /// and unsupported messages are not shown.
   List<ChatRow> call(CopilotAgentState agentState) {
     final calls = agentState.toolCallsById;
     return [
@@ -18,6 +20,7 @@ class const ChatRowMapper() {
         if ((message is UserMessage || message is AssistantMessage) &&
             (message.text?.isNotEmpty ?? false))
           ChatMessageRow(message),
+        if (message is ActivityMessage) ChatActivityRow(message),
         if (message is AssistantMessage)
           for (final toolCall in message.toolCalls)
             if (calls[toolCall.id] case final view?) ChatToolCallRow(view),

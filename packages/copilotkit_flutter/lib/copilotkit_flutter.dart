@@ -5,6 +5,7 @@ library;
 
 export 'package:copilotkit/copilotkit.dart';
 
+export 'src/activities/activities.dart';
 export 'src/agent/agent.dart';
 export 'src/chat/chat.dart';
 export 'src/client/client.dart';

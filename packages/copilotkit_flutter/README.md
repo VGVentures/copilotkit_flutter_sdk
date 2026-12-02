@@ -135,6 +135,30 @@ CopilotComponent<BarChartArgs>(
 The call's result is `''`. The agent runs again after it, unless `followUp`
 is `false`.
 
+## Showing activities
+
+The agent can stream structured content as activity messages, like an A2UI
+surface or a progress step. `CopilotChatBloc` gives each one a
+`ChatActivityRow` in place in the conversation; render it with
+`ActivityWidget`, which uses the nearest `ActivityRenderer` for the
+activity's type. An activity whose type has no renderer shows nothing.
+
+```dart
+ActivityRenderer(
+  activityType: 'progress',
+  builder: (context, activity) => Text('${activity.content['step']}'),
+  child: const ChatPage(),
+)
+
+// In the chat's list:
+switch (row) {
+  ChatActivityRow(:final activity) => ActivityWidget(activity: activity),
+  // ...
+}
+```
+
+The widget keeps its state while snapshots and patches update the activity.
+
 ## Learning from what the user does
 
 > [!WARNING]

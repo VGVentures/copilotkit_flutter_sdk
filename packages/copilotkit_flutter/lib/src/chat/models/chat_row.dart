@@ -1,3 +1,4 @@
+/// @docImport 'package:copilotkit_flutter/src/activities/activities.dart';
 /// @docImport 'package:copilotkit_flutter/src/tools/tools.dart';
 library;
 
@@ -32,4 +33,17 @@ final class const ChatToolCallRow(
 
   @override
   List<Object?> get props => [call];
+}
+
+/// An [activity] of the agent, like a UI surface; render it with
+/// [ActivityWidget].
+final class const ChatActivityRow(
+  /// The activity to show.
+  final ActivityMessage activity,
+) extends ChatRow {
+  /// Creates a row for an [activity].
+  this;
+
+  @override
+  List<Object?> get props => [activity];
 }

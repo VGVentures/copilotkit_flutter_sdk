@@ -161,6 +161,94 @@ class const CopilotAgentState({
     );
   }
 
+  /// The conversation once the runtime's [snapshot] of it is applied.
+  ///
+  /// Usually [snapshot] itself. But activity messages never go to the
+  /// runtime, so a runtime that doesn't keep them leaves them out of its
+  /// snapshots. When [snapshot] holds no [ActivityMessage], the activity
+  /// messages of this state are kept, as in the AG-UI TypeScript client:
+  /// the messages of this state that [snapshot] has, replaced by its copy,
+  /// and the activity messages, in their order, followed by the messages
+  /// only [snapshot] has. A snapshot with any activity message holds them
+  /// all, so it replaces the conversation.
+  @internal
+  List<Message> messagesFromSnapshot(List<Message> snapshot) {
+    if (snapshot.any((message) => message is ActivityMessage) ||
+        !messages.any((message) => message is ActivityMessage)) {
+      return snapshot;
+    }
+    final byId = {for (final message in snapshot) message.id: message};
+    final kept = [
+      for (final message in messages)
+        if (byId[message.id] case final copy?)
+          copy
+        else if (message is ActivityMessage)
+          message,
+    ];
+    final keptIds = {for (final message in kept) message.id};
+    return [
+      ...kept,
+      for (final message in snapshot)
+        if (!keptIds.contains(message.id)) message,
+    ];
+  }
+
+  /// Returns this state with [activity] in its conversation, as an
+  /// `ACTIVITY_SNAPSHOT` puts it there.
+  ///
+  /// [activity] is added after the [messages] when none has its id. When
+  /// one has, [activity] replaces it if [replace] is `true`; otherwise the
+  /// message is kept as it is, as in the AG-UI TypeScript client.
+  @internal
+  CopilotAgentState activitySnapshotApplied(
+    ActivityMessage activity, {
+    required bool replace,
+  }) {
+    final index = messages.indexWhere((m) => m.id == activity.id);
+    if (index == -1) return messageAdded(activity);
+    if (!replace) return this;
+    return copyWith(
+      messages: [
+        ...messages.sublist(0, index),
+        activity,
+        ...messages.sublist(index + 1),
+      ],
+    );
+  }
+
+  /// Returns this state with the content of the activity message
+  /// [messageId] patched with the JSON Patch [operations] by [patch], and
+  /// its type set to [activityType], as an `ACTIVITY_DELTA` changes it.
+  ///
+  /// Returns this state when no activity message has the id [messageId].
+  /// Throws what [patch] throws, e.g. when a path doesn't exist.
+  @internal
+  CopilotAgentState activityPatched(
+    String messageId,
+    String activityType,
+    List<Map<String, Object?>> operations, {
+    required Map<String, Object?> Function(
+      Map<String, Object?> document,
+      List<Map<String, Object?>> operations,
+    )
+    patch,
+  }) {
+    final index = messages.indexWhere((m) => m.id == messageId);
+    if (index == -1) return this;
+    final activity = messages[index];
+    if (activity is! ActivityMessage) return this;
+    return copyWith(
+      messages: [
+        ...messages.sublist(0, index),
+        activity.copyWith(
+          activityType: activityType,
+          content: patch(activity.content, operations),
+        ),
+        ...messages.sublist(index + 1),
+      ],
+    );
+  }
+
   /// Returns this state with [delta] appended to the text of the message
   /// [messageId], or with a new message from [role] holding [delta] when
   /// there is no such message yet.

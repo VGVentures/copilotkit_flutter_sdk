@@ -22,6 +22,9 @@ class const RunInputBuilder({
   /// [context] entries (each value JSON-encoded) and the forwarded
   /// [properties], if any.
   ///
+  /// The input holds the agent's messages except its activity messages,
+  /// which never go to the runtime.
+  ///
   /// The run's own [forwardedProps] are merged over [properties], key by
   /// key: a key in both takes the value from [forwardedProps]. The merge is
   /// shallow, so a nested map is replaced, not merged.
@@ -35,7 +38,12 @@ class const RunInputBuilder({
     threadId: agent.threadId,
     runId: _uuid.v4(),
     state: agent.sharedState?.toJson(),
-    messages: [for (final message in agent.messages) message.toAgUi()],
+    // Activity messages are for the app, not the agent: like the AG-UI
+    // TypeScript client, the input leaves them out.
+    messages: [
+      for (final message in agent.messages.map((message) => message.toAgUi()))
+        if (message is! ActivityMessage) message,
+    ],
     tools: [
       for (final tool in tools)
         Tool(

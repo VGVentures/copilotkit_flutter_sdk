@@ -73,6 +73,27 @@ void main() {
       ]);
     });
 
+    test('leaves the activity messages out', () {
+      final input = const RunInputBuilder().call(
+        agent: agent.copyWith(
+          messages: [
+            user,
+            const ActivityMessage(
+              id: 'act-1',
+              activityType: 'a2ui-surface',
+              content: {'status': 'building'},
+            ),
+          ],
+        ),
+        tools: const [],
+        context: const [],
+      );
+
+      expect(input.messages.map((message) => message.toJson()), [
+        {'id': 'u1', 'role': 'user', 'content': 'Hi'},
+      ]);
+    });
+
     test('builds the input from the agent, tools, context and properties', () {
       final uuid = _MockUuid();
       when(uuid.v4).thenReturn('run-1');

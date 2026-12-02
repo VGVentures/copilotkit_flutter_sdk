@@ -58,6 +58,9 @@ class _MessageListState extends State<MessageList> {
                 message: message,
               ),
               ChatToolCallRow(:final call) => ToolCallWidget(call: call),
+              ChatActivityRow(:final activity) => ActivityWidget(
+                activity: activity,
+              ),
             },
           ),
         );

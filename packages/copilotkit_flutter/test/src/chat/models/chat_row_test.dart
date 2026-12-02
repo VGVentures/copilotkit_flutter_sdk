@@ -19,6 +19,18 @@ void main() {
         isNot(ChatMessageRow(UserMessage(id: 'u2', content: 'hi'))),
       );
       expect(ChatToolCallRow(call), ChatToolCallRow(call));
+      expect(
+        ChatActivityRow(
+          ActivityMessage(id: 'a', activityType: 't', content: const {'x': 1}),
+        ),
+        ChatActivityRow(
+          ActivityMessage(
+            id: 'a',
+            activityType: 't',
+            content: Map.of(const {'x': 1}),
+          ),
+        ),
+      );
     });
   });
 }
