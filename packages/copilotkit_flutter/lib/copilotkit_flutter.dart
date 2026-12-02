@@ -9,10 +9,17 @@ export 'src/a2ui/a2ui.dart'
     show
         A2uiActivityRenderer,
         A2uiCatalogSchema,
+        A2uiIssue,
         A2uiProtocol,
+        A2uiSurfaceBuilding,
         A2uiSurfaceEntry,
         A2uiSurfaceError,
+        A2uiSurfaceFailed,
+        A2uiSurfaceReady,
         A2uiSurfaceRegistry,
+        A2uiSurfaceRejected,
+        A2uiSurfaceRetrying,
+        A2uiSurfaceStatus,
         A2uiSurfaceView,
         CopilotA2ui;
 export 'src/activities/activities.dart';

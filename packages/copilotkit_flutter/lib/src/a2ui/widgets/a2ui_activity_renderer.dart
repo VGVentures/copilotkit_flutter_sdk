@@ -12,11 +12,12 @@ import 'package:copilotkit/copilotkit.dart';
 import 'package:copilotkit_flutter/src/a2ui/a2ui_surface_registries.dart';
 import 'package:copilotkit_flutter/src/a2ui/a2ui_surface_registry.dart';
 import 'package:copilotkit_flutter/src/a2ui/models/a2ui_operations.dart';
-import 'package:copilotkit_flutter/src/a2ui/models/a2ui_surface_error.dart';
+import 'package:copilotkit_flutter/src/a2ui/models/a2ui_surface_status.dart';
 import 'package:copilotkit_flutter/src/a2ui/widgets/a2ui_activity_view.dart';
 import 'package:copilotkit_flutter/src/a2ui/widgets/a2ui_surface_registry_scope.dart';
 import 'package:copilotkit_flutter/src/activities/activities.dart';
 import 'package:copilotkit_flutter/src/agent/agent.dart';
+import 'package:copilotkit_flutter/src/chat/chat.dart';
 import 'package:flutter/widgets.dart';
 
 /// Renders the A2UI surfaces of the agent's `a2ui-surface` activities in its
@@ -38,13 +39,16 @@ import 'package:flutter/widgets.dart';
 /// [ActivityWidget] below shows the surfaces its activity created, and they
 /// update in place when a later activity, in the same turn or a later one,
 /// changes them. An activity that only changes or deletes surfaces created
-/// by an earlier one shows nothing, and neither does one whose surface is
-/// still building. Read a registry with [maybeOf] to place surfaces
-/// elsewhere, or show one with [A2uiSurfaceView].
+/// by an earlier one shows nothing. One whose surface is building,
+/// retrying, failed or rejected shows that status, with [building],
+/// [failed] and [rejected] when given. Read a registry with [maybeOf] to
+/// place surfaces elsewhere, or show one with [A2uiSurfaceView].
 ///
 /// The agent of an activity is the one of the nearest [CopilotAgentScope],
-/// or else the client's open agent whose messages hold it. Operations the
-/// renderer rejects are reported to [FlutterError.reportError].
+/// or else the client's open agent whose messages hold it. Errors go to the
+/// registry's [A2uiSurfaceRegistry.errors] and are logged.
+///
+/// The chats below it hide the rows of the A2UI plumbing, [hiddenChatRows].
 class const A2uiActivityRenderer({
   /// The subtree where `a2ui-surface` activities render.
   required final Widget child,
@@ -57,6 +61,20 @@ class const A2uiActivityRenderer({
   /// different catalogs rebuilds every surface.
   final List<CatalogImplementation>? catalogs,
 
+  /// Builds what a surface shows while it is building or retrying, given
+  /// its [A2uiSurfaceBuilding] or [A2uiSurfaceRetrying] status, or `null`
+  /// for a row of text.
+  final Widget Function(BuildContext context, A2uiSurfaceStatus status)?
+  building,
+
+  /// Builds what a surface that failed shows, or `null` for a row of text.
+  final Widget Function(BuildContext context, A2uiSurfaceFailed status)? failed,
+
+  /// Builds what a surface that was rejected shows, or `null` for a row of
+  /// text.
+  final Widget Function(BuildContext context, A2uiSurfaceRejected status)?
+  rejected,
+
   super.key,
 }) extends StatefulWidget {
   /// Creates a renderer for the A2UI surfaces in [child].
@@ -64,6 +82,16 @@ class const A2uiActivityRenderer({
 
   /// The activity type of A2UI surfaces, `a2ui-surface`.
   static const String activityType = A2uiOperations.activityType;
+
+  /// The rows the chats below a renderer hide: the calls of the runtime's
+  /// `render_a2ui` and `log_a2ui_event` tools, and the user messages that
+  /// carry the context of a user's action, named `a2ui_action_context_*`.
+  ///
+  /// Hide more with a [ChatRowFilterScope] of your own.
+  static const hiddenChatRows = ChatRowFilter(
+    toolNames: {'render_a2ui', 'log_a2ui_event'},
+    messageNamePrefixes: {'a2ui_action_context_'},
+  );
 
   /// The v0.9 and v1.0 basic catalogs of `a2ui_flutter`, the default
   /// [catalogs].
@@ -84,9 +112,9 @@ class const A2uiActivityRenderer({
     BuildContext context, {
     CopilotAgent? agent,
   }) {
-    final registries = A2uiSurfaceRegistryScope.maybeOf(context);
+    final scope = A2uiSurfaceRegistryScope.maybeOf(context);
     final scoped = agent ?? CopilotAgentScope.maybeOf(context);
-    return scoped == null ? null : registries?.registryFor(scoped);
+    return scoped == null ? null : scope?.registries.registryFor(scoped);
   }
 
   @override
@@ -98,18 +126,6 @@ class _A2uiActivityRendererState extends State<A2uiActivityRenderer> {
 
   A2uiSurfaceRegistries _createRegistries() => A2uiSurfaceRegistries(
     catalogs: widget.catalogs ?? A2uiActivityRenderer.basicCatalogs,
-    onError: _report,
-  );
-
-  void _report(A2uiSurfaceError error) => FlutterError.reportError(
-    FlutterErrorDetails(
-      exception: error.error,
-      stack: error.stackTrace,
-      library: 'copilotkit_flutter',
-      context: ErrorDescription(
-        'while applying the A2UI operations of ${error.messageId}',
-      ),
-    ),
   );
 
   @override
@@ -134,10 +150,16 @@ class _A2uiActivityRendererState extends State<A2uiActivityRenderer> {
   @override
   Widget build(BuildContext context) => A2uiSurfaceRegistryScope(
     registries: _registries,
-    child: ActivityRenderer(
-      activityType: A2uiActivityRenderer.activityType,
-      builder: (context, activity) => A2uiActivityView(activity: activity),
-      child: widget.child,
+    building: widget.building,
+    failed: widget.failed,
+    rejected: widget.rejected,
+    child: ChatRowFilterScope(
+      filter: A2uiActivityRenderer.hiddenChatRows,
+      child: ActivityRenderer(
+        activityType: A2uiActivityRenderer.activityType,
+        builder: (context, activity) => A2uiActivityView(activity: activity),
+        child: widget.child,
+      ),
     ),
   );
 }

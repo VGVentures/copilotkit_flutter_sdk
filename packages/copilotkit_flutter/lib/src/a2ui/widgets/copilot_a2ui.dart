@@ -3,6 +3,7 @@ import 'package:collection/collection.dart';
 import 'package:copilotkit/copilotkit.dart';
 import 'package:copilotkit_flutter/src/a2ui/models/a2ui_catalog_schema.dart';
 import 'package:copilotkit_flutter/src/a2ui/models/a2ui_protocol.dart';
+import 'package:copilotkit_flutter/src/a2ui/models/a2ui_surface_status.dart';
 import 'package:copilotkit_flutter/src/a2ui/widgets/a2ui_activity_renderer.dart';
 import 'package:copilotkit_flutter/src/client/client.dart';
 import 'package:copilotkit_flutter/src/context/context.dart';
@@ -49,6 +50,20 @@ class const CopilotA2ui({
   /// list once, outside `build`: a list with different catalogs advertises
   /// and renders them again.
   final List<CatalogImplementation>? catalogs,
+
+  /// Builds what a surface shows while it is building or retrying, as
+  /// [A2uiActivityRenderer.building] does.
+  final Widget Function(BuildContext context, A2uiSurfaceStatus status)?
+  building,
+
+  /// Builds what a surface that failed shows, as
+  /// [A2uiActivityRenderer.failed] does.
+  final Widget Function(BuildContext context, A2uiSurfaceFailed status)? failed,
+
+  /// Builds what a surface that was rejected shows, as
+  /// [A2uiActivityRenderer.rejected] does.
+  final Widget Function(BuildContext context, A2uiSurfaceRejected status)?
+  rejected,
 
   super.key,
 }) extends StatefulWidget {
@@ -106,6 +121,12 @@ class _CopilotA2uiState extends State<CopilotA2ui> {
   Widget build(BuildContext context) => CopilotContext(
     description: A2uiCatalogSchema.description,
     value: _value,
-    child: A2uiActivityRenderer(catalogs: widget.catalogs, child: widget.child),
+    child: A2uiActivityRenderer(
+      catalogs: widget.catalogs,
+      building: widget.building,
+      failed: widget.failed,
+      rejected: widget.rejected,
+      child: widget.child,
+    ),
   );
 }

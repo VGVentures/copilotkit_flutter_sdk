@@ -1,0 +1,15 @@
+{"fixture":{"source":"synthetic","basedOn":"@ag-ui/a2ui-middleware 0.0.10 and 0.0.16","note":"An outer generate_a2ui call whose sub-agent calls render_a2ui twice. The first components fail the middleware's validation, so it sends {status: retrying, attempt, maxAttempts, errors: [{code, path, message}]} on a2ui-surface-<outer call id>; it sends no building for the second call, and paints on the same message. 0.0.16 also stamps debugExposure when its recovery config sets it. Hand-built until the recorded fixtures of #247 replace it."}}
+{"type":"RUN_STARTED","threadId":"thread-a2ui-retrying","runId":"run-retrying-1","protocolVersion":"1.0","input":{"threadId":"thread-a2ui-retrying","runId":"run-retrying-1","state":{},"messages":[{"id":"user-1","role":"user","content":"Greet me."}],"tools":[],"context":[]}}
+{"type":"TOOL_CALL_START","toolCallId":"call-outer","toolCallName":"generate_a2ui","parentMessageId":"assistant-1"}
+{"type":"TOOL_CALL_START","toolCallId":"call-a","toolCallName":"render_a2ui","parentMessageId":"sub-1"}
+{"type":"ACTIVITY_SNAPSHOT","messageId":"a2ui-surface-call-outer","activityType":"a2ui-surface","content":{"status":"building","debugExposure":"collapsed"},"replace":true}
+{"type":"TOOL_CALL_ARGS","toolCallId":"call-a","delta":"{\"surfaceId\":\"greeting\",\"components\":[{\"id\":\"root\",\"component\":\"Carousel\",\"children\":[\"title\"]},{\"id\":\"title\",\"component\":\"Text\",\"text\":\"Hi\"}]}"}
+{"type":"ACTIVITY_SNAPSHOT","messageId":"a2ui-surface-call-outer","activityType":"a2ui-surface","content":{"status":"retrying","attempt":2,"maxAttempts":3,"errors":[{"code":"unknown_component","path":"components[0].component","message":"Unknown component \"Carousel\"; the catalog has no such component."}],"debugExposure":"collapsed"},"replace":true}
+{"type":"TOOL_CALL_END","toolCallId":"call-a"}
+{"type":"TOOL_CALL_START","toolCallId":"call-b","toolCallName":"render_a2ui","parentMessageId":"sub-2"}
+{"type":"TOOL_CALL_ARGS","toolCallId":"call-b","delta":"{\"surfaceId\":\"greeting\",\"components\":[{\"id\":\"root\",\"component\":\"Text\",\"text\":{\"path\":\"/greeting\"}}],\"data\":{\"greeting\":\"Hello, Lima\"}}"}
+{"type":"ACTIVITY_SNAPSHOT","messageId":"a2ui-surface-call-outer","activityType":"a2ui-surface","content":{"a2ui_operations":[{"version":"v0.9","createSurface":{"surfaceId":"greeting","catalogId":"https://a2ui.org/specification/v0_9/basic_catalog.json"}},{"version":"v0.9","updateComponents":{"surfaceId":"greeting","components":[{"id":"root","component":"Text","text":{"path":"/greeting"}}]}},{"version":"v0.9","updateDataModel":{"surfaceId":"greeting","path":"/","value":{"greeting":"Hello, Lima"}}}]},"replace":true}
+{"type":"TOOL_CALL_END","toolCallId":"call-b"}
+{"type":"TOOL_CALL_END","toolCallId":"call-outer"}
+{"type":"TOOL_CALL_RESULT","messageId":"tool-1","toolCallId":"call-outer","content":"{\"status\":\"rendered\"}","role":"tool"}
+{"type":"RUN_FINISHED","threadId":"thread-a2ui-retrying","runId":"run-retrying-1"}

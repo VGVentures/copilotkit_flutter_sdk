@@ -7,12 +7,14 @@ import 'package:copilotkit_flutter/src/agent/agent.dart';
 import 'package:copilotkit_flutter/src/client/client.dart';
 import 'package:flutter/widgets.dart';
 
-/// Renders the A2UI surfaces that the `a2ui-surface` [activity] created.
+/// Renders the A2UI surfaces that the `a2ui-surface` [activity] created, or
+/// its status while it has none.
 ///
 /// The surfaces live in the registry of the agent's thread, so they keep
-/// updating in place when later activities change them. An activity that
-/// only changes surfaces created by another one, or that has not created one
-/// yet, shows nothing.
+/// updating in place when later activities change them. While [activity]
+/// is building, retrying or failed, or when the surfaces it creates are
+/// rejected, it shows that status with an [A2uiSurfaceView]. An activity that
+/// only changes surfaces created by another one shows nothing.
 ///
 /// The agent is the one of the nearest [CopilotAgentScope], or else the
 /// [CopilotKit] client's open agent whose messages hold [activity].
@@ -31,19 +33,15 @@ class const A2uiActivityView({
         CopilotKit.maybeOf(context)?.agents.values.firstWhereOrNull(
           (agent) => agent.state.messages.any((m) => m.id == activity.id),
         );
-    final registries = A2uiSurfaceRegistryScope.maybeOf(context);
-    if (agent == null || registries == null) return const SizedBox.shrink();
+    final scope = A2uiSurfaceRegistryScope.maybeOf(context);
+    if (agent == null || scope == null) return const SizedBox.shrink();
+    final registry = scope.registries.registryFor(agent);
     return A2uiSurfacesBuilder(
-      registry: registries.registryFor(agent),
-      builder: (context, surfaces) {
+      registry: registry,
+      builder: (context, _) {
         final views = [
-          for (final entry in surfaces.values)
-            if (entry.ownerMessageId == activity.id)
-              A2uiSurfaceView(
-                key: ValueKey(entry.surfaceId),
-                surfaceId: entry.surfaceId,
-                agent: agent,
-              ),
+          for (final id in registry.idsShownAt(activity.id))
+            A2uiSurfaceView(key: ValueKey(id), surfaceId: id, agent: agent),
         ];
         return switch (views) {
           [] => const SizedBox.shrink(),

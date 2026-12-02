@@ -117,6 +117,141 @@ void main() {
       expect(find.text('no renderer'), findsOneWidget);
     });
 
+    testWidgets('shows a default building row that announces once, then the '
+        'surface', (tester) async {
+      const id = 'a2ui-surface-call-outer';
+      final conversations = loadA2uiConversations('a2ui_retrying_painted');
+      await tester.pumpWidget(app(const A2uiSurfaceView(surfaceId: id)));
+
+      await replay(tester, conversations.take(2).toList());
+      expect(find.text('Building the interface…'), findsOneWidget);
+
+      await replay(tester, conversations.skip(2).take(1).toList());
+      expect(find.text('Retrying the interface (2/3)…'), findsOneWidget);
+      expect(tester.takeAnnouncements().map((a) => a.message), [
+        'Building the interface',
+      ]);
+
+      await replay(tester, conversations.skip(3).toList());
+      expect(find.textContaining('interface'), findsNothing);
+    });
+
+    testWidgets('shows a retrying row without counts', (tester) async {
+      agent.setMessages(const [
+        ActivityMessage(
+          id: 'm',
+          activityType: 'a2ui-surface',
+          content: {'status': 'retrying'},
+        ),
+      ]);
+
+      await tester.pumpWidget(app(const A2uiSurfaceView(surfaceId: 'm')));
+
+      expect(find.text('Retrying the interface…'), findsOneWidget);
+    });
+
+    testWidgets('shows default failed and rejected rows', (tester) async {
+      await replay(tester, loadA2uiConversations('a2ui_failed'));
+      agent.setMessages([
+        ...agent.state.messages,
+        ...loadA2uiActivities('a2ui_unknown_catalog'),
+      ]);
+
+      await tester.pumpWidget(
+        app(
+          const Column(
+            children: [
+              A2uiSurfaceView(surfaceId: 'a2ui-surface-call-outer'),
+              A2uiSurfaceView(surfaceId: 'trip'),
+            ],
+          ),
+        ),
+      );
+
+      expect(
+        find.text('Could not generate a valid interface after 2 attempts.'),
+        findsOneWidget,
+      );
+      expect(find.text('This interface could not be shown.'), findsOneWidget);
+    });
+
+    testWidgets('builds the states with its own builders first, then the '
+        'the renderer ones', (tester) async {
+      agent.setMessages([
+        const ActivityMessage(
+          id: 'building',
+          activityType: 'a2ui-surface',
+          content: {'status': 'building'},
+        ),
+        const ActivityMessage(
+          id: 'failed',
+          activityType: 'a2ui-surface',
+          content: {'status': 'failed', 'error': 'Nope.'},
+        ),
+        ...loadA2uiActivities('a2ui_unknown_catalog'),
+      ]);
+
+      await tester.pumpWidget(
+        CopilotKit.value(
+          client: client,
+          child: MaterialApp(
+            home: A2uiActivityRenderer(
+              building: (context, status) => const Text('renderer building'),
+              failed: (context, status) => const Text('renderer failed'),
+              rejected: (context, status) => const Text('renderer rejected'),
+              child: CopilotAgentScope(
+                agentId: 'default',
+                child: Column(
+                  children: [
+                    A2uiSurfaceView(
+                      surfaceId: 'building',
+                      building: (context, status) =>
+                          Text('own ${status.messageId}'),
+                    ),
+                    A2uiSurfaceView(
+                      surfaceId: 'failed',
+                      failed: (context, status) => Text('own ${status.error}'),
+                    ),
+                    A2uiSurfaceView(
+                      surfaceId: 'trip',
+                      rejected: (context, status) =>
+                          Text('own ${status.cause.code}'),
+                    ),
+                    const A2uiSurfaceView(surfaceId: 'building'),
+                    const A2uiSurfaceView(surfaceId: 'failed'),
+                    const A2uiSurfaceView(surfaceId: 'trip'),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('own building'), findsOneWidget);
+      expect(find.text('own Nope.'), findsOneWidget);
+      expect(find.text('own CATALOG_ERROR'), findsOneWidget);
+      expect(find.text('renderer building'), findsOneWidget);
+      expect(find.text('renderer failed'), findsOneWidget);
+      expect(find.text('renderer rejected'), findsOneWidget);
+      expect(tester.takeAnnouncements(), isEmpty);
+    });
+
+    testWidgets('keeps showing a stale surface', (tester) async {
+      await tester.pumpWidget(app(const A2uiSurfaceView(surfaceId: 'cities')));
+
+      final conversations = loadA2uiConversations('a2ui_invalid_after_good');
+      await replay(
+        tester,
+        conversations
+            .where((m) => m.whereType<UserMessage>().length < 3)
+            .toList(),
+      );
+
+      expect(find.text('Cusco'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('rebuilds only the card bound to /items/1 when a later turn '
         'updates it', (tester) async {
       final built = <String>[];

@@ -6,12 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group(A2uiSurfaceRegistryScope, () {
-    A2uiSurfaceRegistries registries() => A2uiSurfaceRegistries(
-      catalogs: A2uiActivityRenderer.basicCatalogs,
-      onError: (_) {},
-    );
+    A2uiSurfaceRegistries registries() =>
+        A2uiSurfaceRegistries(catalogs: A2uiActivityRenderer.basicCatalogs);
 
-    test('notifies only for other registries', () {
+    test('notifies only for other registries or builders', () {
       final first = registries();
       final scope = A2uiSurfaceRegistryScope(
         registries: first,
@@ -33,10 +31,20 @@ void main() {
         ),
         isTrue,
       );
+      expect(
+        scope.updateShouldNotify(
+          A2uiSurfaceRegistryScope(
+            registries: first,
+            building: (context, status) => const SizedBox(),
+            child: const SizedBox(),
+          ),
+        ),
+        isTrue,
+      );
     });
 
     testWidgets('returns null without a scope', (tester) async {
-      late A2uiSurfaceRegistries? found;
+      late A2uiSurfaceRegistryScope? found;
 
       await tester.pumpWidget(
         Builder(

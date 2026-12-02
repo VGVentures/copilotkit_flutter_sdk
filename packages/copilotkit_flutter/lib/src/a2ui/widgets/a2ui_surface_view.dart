@@ -2,21 +2,38 @@
 /// @docImport 'package:copilotkit_flutter/src/a2ui/widgets/a2ui_activity_renderer.dart';
 library;
 
+import 'dart:async';
+
 import 'package:a2ui_core/a2ui_core.dart';
 import 'package:a2ui_flutter/a2ui_flutter.dart';
 import 'package:copilotkit/copilotkit.dart';
+import 'package:copilotkit_flutter/src/a2ui/models/a2ui_surface_status.dart';
 import 'package:copilotkit_flutter/src/a2ui/widgets/a2ui_surface_registry_scope.dart';
 import 'package:copilotkit_flutter/src/a2ui/widgets/a2ui_surfaces_builder.dart';
 import 'package:copilotkit_flutter/src/agent/agent.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 
 /// Renders the A2UI surface [surfaceId] of an agent's thread, and keeps it
 /// up to date as later activities change it.
 ///
-/// Reads the surface from the [A2uiSurfaceRegistry] of [agent], kept by the
-/// nearest [A2uiActivityRenderer]. While the thread has no surface
-/// [surfaceId], for example before the agent creates it or after it is
-/// deleted, it shows [placeholder].
+/// Reads the surface and its status from the [A2uiSurfaceRegistry] of
+/// [agent], kept by the nearest [A2uiActivityRenderer]:
+///
+/// - A painted surface renders, and keeps its last tree while later
+///   operations that fail leave it stale.
+/// - While it is [A2uiSurfaceBuilding] or [A2uiSurfaceRetrying], it shows
+///   [building].
+/// - When it is [A2uiSurfaceFailed], it shows [failed], and when it is
+///   [A2uiSurfaceRejected], [rejected].
+/// - While the thread has neither a surface nor a status [surfaceId], for
+///   example before the agent creates it or after it is deleted, it shows
+///   [placeholder].
+///
+/// A builder left `null` falls back to the one given to the
+/// [A2uiActivityRenderer], and then to a small row of text. The default
+/// building row announces once, to assistive technologies, that the surface
+/// is building; a [building] of the app's own makes its own announcement.
 ///
 /// The chat shows each surface at the activity that created it. Use this
 /// widget to show one somewhere else, like a panel pinned above the chat:
@@ -25,10 +42,13 @@ import 'package:flutter/widgets.dart';
 /// A2uiSurfaceView(
 ///   surfaceId: 'dashboard',
 ///   placeholder: const Text('No dashboard yet'),
+///   building: (context, status) => const LinearProgressIndicator(),
 /// )
 /// ```
 class const A2uiSurfaceView({
-  /// The id of the surface to show.
+  /// The id of the surface to show, or the id of its activity message while
+  /// the activity holds no surface id yet (see
+  /// [A2uiSurfaceRegistry.statuses]).
   required final String surfaceId,
 
   /// The agent whose thread holds the surface, or `null` for the agent of
@@ -37,6 +57,18 @@ class const A2uiSurfaceView({
 
   /// What to show while the thread has no surface [surfaceId].
   final Widget placeholder = const SizedBox.shrink(),
+
+  /// Builds what to show while the surface is building or retrying, given
+  /// its [A2uiSurfaceBuilding] or [A2uiSurfaceRetrying] status.
+  final Widget Function(BuildContext context, A2uiSurfaceStatus status)?
+  building,
+
+  /// Builds what to show when the surface failed.
+  final Widget Function(BuildContext context, A2uiSurfaceFailed status)? failed,
+
+  /// Builds what to show when the surface was rejected.
+  final Widget Function(BuildContext context, A2uiSurfaceRejected status)?
+  rejected,
 
   super.key,
 }) extends StatefulWidget {
@@ -62,14 +94,72 @@ class _A2uiSurfaceViewState extends State<A2uiSurfaceView> {
   @override
   Widget build(BuildContext context) {
     final agent = widget.agent ?? CopilotAgentScope.maybeOf(context);
-    final registries = A2uiSurfaceRegistryScope.maybeOf(context);
-    if (agent == null || registries == null) return widget.placeholder;
+    final scope = A2uiSurfaceRegistryScope.maybeOf(context);
+    if (agent == null || scope == null) return widget.placeholder;
+    final registry = scope.registries.registryFor(agent);
     return A2uiSurfacesBuilder(
-      registry: registries.registryFor(agent),
-      builder: (context, surfaces) => switch (surfaces[widget.surfaceId]) {
-        final entry? => _viewOf(entry.surface),
-        null => widget.placeholder,
+      registry: registry,
+      builder: (context, surfaces) {
+        if (surfaces[widget.surfaceId] case final entry?) {
+          return _viewOf(entry.surface);
+        }
+        return switch (registry.statuses[widget.surfaceId]) {
+          final A2uiSurfaceFailed status =>
+            (widget.failed ?? scope.failed)?.call(context, status) ??
+                _A2uiStatusRow(status.error),
+          final A2uiSurfaceRejected status =>
+            (widget.rejected ?? scope.rejected)?.call(context, status) ??
+                const _A2uiStatusRow('This interface could not be shown.'),
+          final status? when status is! A2uiSurfaceReady =>
+            (widget.building ?? scope.building)?.call(context, status) ??
+                _A2uiBuildingRow(status),
+          _ => widget.placeholder,
+        };
       },
     );
   }
+}
+
+/// The default row of a surface that failed or was rejected.
+class const _A2uiStatusRow(final String text) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) =>
+      Padding(padding: const EdgeInsets.all(8), child: Text(text));
+}
+
+/// The default row of a surface that is building or retrying, which
+/// announces once that it is building.
+class const _A2uiBuildingRow(final A2uiSurfaceStatus status)
+    extends StatefulWidget {
+  static const announcement = 'Building the interface';
+
+  @override
+  State<_A2uiBuildingRow> createState() => _A2uiBuildingRowState();
+}
+
+class _A2uiBuildingRowState extends State<_A2uiBuildingRow> {
+  bool _announced = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_announced) return;
+    _announced = true;
+    unawaited(
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        _A2uiBuildingRow.announcement,
+        Directionality.of(context),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => _A2uiStatusRow(switch (widget.status) {
+    A2uiSurfaceRetrying(:final attempt, :final maxAttempts)
+        when maxAttempts > 0 =>
+      'Retrying the interface ($attempt/$maxAttempts)…',
+    A2uiSurfaceRetrying() => 'Retrying the interface…',
+    _ => '${_A2uiBuildingRow.announcement}…',
+  });
 }

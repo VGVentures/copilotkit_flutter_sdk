@@ -4,26 +4,31 @@ library;
 import 'package:a2ui_core/a2ui_core.dart';
 import 'package:equatable/equatable.dart';
 
-/// An [A2uiError] raised while an [A2uiSurfaceRegistry] applied the
-/// operations of an activity message to one surface.
+/// An [A2uiError] of one surface of an [A2uiSurfaceRegistry]: operations of
+/// an activity message it rejected, or an error the surface raised while it
+/// rendered, like a failed data write or an invalid action.
 ///
 /// The operations of the other surfaces still apply, and the surface keeps
 /// what it had before the rejected operations.
 class const A2uiSurfaceError({
-  /// The id of the activity message whose operations were rejected.
-  required final String messageId,
-
-  /// The error the operations raised.
+  /// The error raised.
+  ///
+  /// For an error the surface raised while it rendered, its `cause` is the
+  /// renderer's [A2uiRendererError].
   required final A2uiError error,
 
-  /// The id of the surface the operations target, or `null` for operations
+  /// The id of the activity message whose operations were rejected, or
+  /// `null` for an error the surface raised while it rendered.
+  final String? messageId,
+
+  /// The id of the surface the error concerns, or `null` for operations
   /// that name no surface.
   final String? surfaceId,
 
   /// Where [error] was thrown, when known.
   final StackTrace? stackTrace,
 }) extends Equatable {
-  /// Creates the error [error] of the operations of [messageId].
+  /// Creates the error [error] of the surface [surfaceId].
   this;
 
   @override
