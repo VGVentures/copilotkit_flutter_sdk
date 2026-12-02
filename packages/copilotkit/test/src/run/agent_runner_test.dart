@@ -64,18 +64,20 @@ void main() {
       late StreamController<ag_ui.BaseEvent> events;
 
       test(
-        'drops the given message when the agent is already running',
+        'returns false and drops the message when the agent is already running',
         () async {
           events = StreamController<ag_ui.BaseEvent>();
           runs.add(events.stream);
           final first = runner.run(agent);
           await pumpEventQueue();
 
-          await runner.run(agent, message: message);
+          expect(await runner.run(agent, message: message), isFalse);
+          expect(sentInputs(), hasLength(1));
+          expect(agent.state.messages, isEmpty);
 
           events.add(ag_ui.RunFinishedEvent(threadId: threadId(), runId: 'r'));
           await events.close();
-          await first;
+          expect(await first, isTrue);
           expect(agent.state.messages, isEmpty);
         },
       );
@@ -113,7 +115,7 @@ void main() {
       test('reports transport errors and ends the run', () async {
         runs.add(Stream.error(failure));
 
-        await runner.run(agent);
+        expect(await runner.run(agent), isTrue);
 
         expect(errors.single, same(failure));
         expect(agent.state.isRunning, isFalse);
@@ -333,7 +335,7 @@ void main() {
         expect(sentInputs(), hasLength(1));
         cancel.complete();
         await stop;
-        await again;
+        expect(await again, isFalse);
         await run;
         expect(agent.state.isRunning, isFalse);
         expect(errors, isEmpty);
@@ -387,6 +389,439 @@ void main() {
 
         expect(other.state.isRunning, isFalse);
         expect(errors, isEmpty);
+      });
+    });
+
+    group('connect', () {
+      void queueReplay(List<ag_ui.BaseEvent> events) =>
+          harness.connects.add(Stream.fromIterable(events));
+
+      test('restores the conversation and ends the turn', () async {
+        queueReplay(loadFixture('connect_replay').events);
+        final running = recordRunning();
+
+        await runner.connect(agent);
+
+        expect(agent.state.messages, hasLength(4));
+        expect(agent.state.isRunning, isFalse);
+        await pumpEventQueue();
+        expect(running, [true, true, true, true, true, true, true, false]);
+        transport.verifyNoRun();
+        expect(errors, isEmpty);
+      });
+
+      test('keeps the agent running while a run is still going', () async {
+        final events = StreamController<ag_ui.BaseEvent>();
+        harness.connects.add(events.stream);
+
+        final connected = runner.connect(agent);
+        events.add(ag_ui.RunStartedEvent(threadId: threadId(), runId: 'r'));
+        await pumpEventQueue();
+
+        expect(agent.state.isRunning, isTrue);
+        events.add(ag_ui.RunFinishedEvent(threadId: threadId(), runId: 'r'));
+        await events.close();
+        await connected;
+        expect(agent.state.isRunning, isFalse);
+      });
+
+      test('closes the tool calls a replay left without a result', () async {
+        queueReplay([
+          ag_ui.RunStartedEvent(threadId: threadId(), runId: 'r'),
+          const ag_ui.ToolCallStartEvent(toolCallId: 'c1', toolCallName: 'ask'),
+          const ag_ui.ToolCallArgsEvent(toolCallId: 'c1', delta: '{}'),
+          const ag_ui.ToolCallEndEvent(toolCallId: 'c1'),
+          ag_ui.RunFinishedEvent(threadId: threadId(), runId: 'r'),
+        ]);
+
+        await runner.connect(agent);
+
+        expect(agent.state.toolCalls.single.isComplete, isTrue);
+        expect(agent.state.messages.last, isA<ToolMessage>());
+        expect(agent.state.isRunning, isFalse);
+      });
+
+      test('closes a tool call a replay cut off before its end', () async {
+        queueReplay([
+          ag_ui.RunStartedEvent(threadId: threadId(), runId: 'r'),
+          const ag_ui.ToolCallStartEvent(toolCallId: 'c1', toolCallName: 'ask'),
+          const ag_ui.ToolCallArgsEvent(toolCallId: 'c1', delta: '{"a'),
+          // No end for the call and no RUN_FINISHED: the stream just stops.
+        ]);
+
+        await runner.connect(agent);
+
+        final call = agent.state.toolCalls.single;
+        expect(call.isComplete, isTrue);
+        expect(call.status, isNot(ToolCallStatus.inProgress));
+        expect(agent.state.isRunning, isFalse);
+      });
+
+      test('returns the replay that is already running', () async {
+        final events = StreamController<ag_ui.BaseEvent>();
+        harness.connects.add(events.stream);
+        var first = false;
+        final started = runner.connect(agent).then((_) => first = true);
+
+        var second = false;
+        final waited = runner.connect(agent).then((_) => second = true);
+        await pumpEventQueue();
+
+        expect(second, isFalse);
+        expect(transport.connectedInputs(), hasLength(1));
+        await events.close();
+        await Future.wait([started, waited]);
+        expect([first, second], [true, true]);
+      });
+
+      test('does nothing while the agent is running', () async {
+        final events = StreamController<ag_ui.BaseEvent>();
+        transport.stubRun(() => events.stream);
+        final run = runner.run(agent);
+        await pumpEventQueue();
+
+        await runner.connect(agent);
+
+        transport.verifyNoConnect();
+        await runner.stop(agent);
+        await run;
+      });
+
+      test('a run does nothing while the agent connects', () async {
+        final events = StreamController<ag_ui.BaseEvent>();
+        harness.connects.add(events.stream);
+        final connected = runner.connect(agent);
+
+        await runner.run(
+          agent,
+          message: const UserMessage(id: 'u', content: 'Hi'),
+        );
+
+        transport.verifyNoRun();
+        expect(agent.state.messages, isEmpty);
+        await events.close();
+        await connected;
+      });
+
+      test('a stop ends the replay without a stop request', () async {
+        final events = StreamController<ag_ui.BaseEvent>();
+        harness.connects.add(events.stream);
+        final connected = runner.connect(agent);
+        events.add(ag_ui.RunStartedEvent(threadId: threadId(), runId: 'r'));
+        await pumpEventQueue();
+
+        await runner.stop(agent);
+        await connected;
+
+        expect(agent.state.isRunning, isFalse);
+        transport.verifyNoStop();
+        expect(errors, isEmpty);
+      });
+
+      test('reports a failed connection and leaves the agent usable', () async {
+        final failure = StateError('runtime down');
+        harness.connects.add(Stream.error(failure));
+
+        await runner.connect(agent);
+
+        expect(errors, [same(failure)]);
+        expect(agent.state.isRunning, isFalse);
+        queueRun([
+          ag_ui.RunStartedEvent(threadId: threadId(), runId: 'r'),
+          ag_ui.RunFinishedEvent(threadId: threadId(), runId: 'r'),
+        ]);
+        await runner.run(agent);
+        expect(agent.state.error, isNull);
+      });
+
+      test('ends quietly when the agent closes meanwhile', () async {
+        final events = StreamController<ag_ui.BaseEvent>();
+        harness.connects.add(events.stream);
+        final connected = runner.connect(agent);
+        await pumpEventQueue();
+
+        await agent.close();
+        await runner.close();
+        await connected;
+
+        expect(errors, isEmpty);
+      });
+    });
+
+    group('switchThread', () {
+      late StreamController<ag_ui.BaseEvent> events;
+      late bool cancelled;
+      late String oldThread;
+      late Future<void> run;
+
+      setUp(() {
+        cancelled = false;
+        events = StreamController<ag_ui.BaseEvent>(
+          onCancel: () => cancelled = true,
+        );
+        useHarness(
+          RunnerHarness(headers: () async => {'Authorization': 'Bearer token'}),
+        );
+        transport.stubRun(() => events.stream);
+        oldThread = threadId();
+      });
+
+      Future<void> startStreaming() async {
+        run = runner.run(agent);
+        events
+          ..add(ag_ui.RunStartedEvent(threadId: oldThread, runId: 'r'))
+          ..add(const ag_ui.TextMessageStartEvent(messageId: 'm1'))
+          ..add(
+            const ag_ui.TextMessageContentEvent(messageId: 'm1', delta: 'Hal'),
+          );
+        await pumpEventQueue();
+      }
+
+      test(
+        'moves an idle agent to the thread with an empty conversation',
+        () async {
+          agent
+            ..addMessage(const UserMessage(id: 'u1', content: 'Hi'))
+            ..setSharedState(const SharedState({'count': 1}))
+            ..fail(StateError('old'));
+
+          await runner.switchThread(agent, 'thread-2');
+          await pumpEventQueue();
+
+          expect(
+            agent.state,
+            const CopilotAgentState(agentId: 'default', threadId: 'thread-2'),
+          );
+          transport.verifyNoStop();
+        },
+      );
+
+      test(
+        'connects to the new thread and restores its conversation',
+        () async {
+          harness.connects.add(
+            Stream.fromIterable(loadFixture('connect_replay').events),
+          );
+
+          await runner.switchThread(agent, 'thread-2');
+          await pumpEventQueue();
+
+          expect(threadId(), 'thread-2');
+          expect(agent.state.messages, hasLength(4));
+          expect(agent.state.isRunning, isFalse);
+          expect(transport.connectedInputs().single.threadId, 'thread-2');
+        },
+      );
+
+      test('does not connect when the agent is on that thread', () async {
+        await runner.switchThread(agent, oldThread);
+        await pumpEventQueue();
+
+        transport.verifyNoConnect();
+      });
+
+      test('a switch while connecting ends the old replay', () async {
+        final replay = StreamController<ag_ui.BaseEvent>();
+        harness.connects.add(replay.stream);
+        final connected = runner.connect(agent);
+        replay.add(ag_ui.RunStartedEvent(threadId: oldThread, runId: 'r'));
+        await pumpEventQueue();
+
+        await runner.switchThread(agent, 'thread-2');
+        await connected;
+        await pumpEventQueue();
+
+        expect(threadId(), 'thread-2');
+        expect(agent.state.isRunning, isFalse);
+        transport.verifyNoStop();
+      });
+
+      test('does nothing when the agent is on that thread already', () async {
+        await startStreaming();
+
+        await runner.switchThread(agent, oldThread);
+
+        expect(agent.state.isRunning, isTrue);
+        expect(agent.state.messages, isNotEmpty);
+        expect(cancelled, isFalse);
+        transport.verifyNoStop();
+        await runner.stop(agent);
+        await run;
+      });
+
+      test('stops the run and starts over on the new thread', () async {
+        await startStreaming();
+
+        await runner.switchThread(agent, 'thread-2');
+        await run;
+        await pumpEventQueue();
+
+        expect(cancelled, isTrue);
+        expect(
+          agent.state,
+          const CopilotAgentState(agentId: 'default', threadId: 'thread-2'),
+        );
+        expect(errors, isEmpty);
+      });
+
+      test('asks the runtime to stop the run of the old thread', () async {
+        await startStreaming();
+
+        await runner.switchThread(agent, 'thread-2');
+        await run;
+
+        final runId = sentInputs().single.runId;
+        verify(
+          () => transport.stop(
+            agentId: 'default',
+            threadId: oldThread,
+            runId: runId,
+            headers: {'Authorization': 'Bearer token'},
+          ),
+        ).called(1);
+      });
+
+      test(
+        'is on the new thread before the runtime answers the stop',
+        () async {
+          final answer = Completer<void>();
+          when(
+            () => transport.stop(
+              agentId: any(named: 'agentId'),
+              threadId: any(named: 'threadId'),
+              runId: any(named: 'runId'),
+              headers: any(named: 'headers'),
+            ),
+          ).thenAnswer((_) => answer.future);
+          await startStreaming();
+
+          final switched = runner.switchThread(agent, 'thread-2');
+          await pumpEventQueue();
+
+          expect(threadId(), 'thread-2');
+          expect(agent.state.isRunning, isFalse);
+          answer.complete();
+          await switched;
+          await run;
+        },
+      );
+
+      test('applies no event of the old run after the switch', () async {
+        await startStreaming();
+        await runner.switchThread(agent, 'thread-2');
+        await run;
+        await pumpEventQueue();
+        final changes = <CopilotAgentState>[];
+        agent.stream.listen(changes.add);
+
+        events.add(
+          const ag_ui.TextMessageContentEvent(messageId: 'm1', delta: 'lo'),
+        );
+        await pumpEventQueue();
+
+        expect(changes, isEmpty);
+        expect(agent.state.messages, isEmpty);
+      });
+
+      test(
+        'discards the result of a handler that finishes afterwards',
+        () async {
+          final handlerDone = Completer<String>();
+          harness.tools.register(
+            weatherTool((_, {required signal}) => handlerDone.future),
+          );
+          queueRun(toolCallRun(oldThread));
+          transport.stubRun(() => runs.removeAt(0));
+          final run = runner.run(agent);
+          await pumpEventQueue();
+
+          await runner.switchThread(agent, 'thread-2');
+          handlerDone.complete('late result');
+          await run;
+          await pumpEventQueue();
+
+          expect(sentInputs(), hasLength(1));
+          expect(
+            agent.state,
+            const CopilotAgentState(agentId: 'default', threadId: 'thread-2'),
+          );
+        },
+      );
+
+      test('runs on the new thread afterwards', () async {
+        await startStreaming();
+        await runner.switchThread(agent, 'thread-2');
+        await run;
+        await pumpEventQueue();
+        queueRun([
+          ag_ui.RunStartedEvent(threadId: 'thread-2', runId: 'r2'),
+          const ag_ui.RunFinishedEvent(threadId: 'thread-2', runId: 'r2'),
+        ]);
+        transport.stubRun(() => runs.removeAt(0));
+
+        await runner.run(
+          agent,
+          message: const UserMessage(id: 'u2', content: 'Again'),
+        );
+
+        expect(sentInputs().last.threadId, 'thread-2');
+        expect(agent.state.messages.map(textOf), ['Again']);
+      });
+
+      test('reports a failed stop request but still switches', () async {
+        final failure = StateError('runtime down');
+        transport.stubStopThrows(failure);
+        await startStreaming();
+
+        await runner.switchThread(agent, 'thread-2');
+        await run;
+
+        expect(threadId(), 'thread-2');
+        expect(errors, [same(failure)]);
+      });
+
+      test('waits for a stop that is still ending the turn', () async {
+        final cancel = Completer<void>();
+        events = StreamController<ag_ui.BaseEvent>(
+          onCancel: () => cancel.future,
+        );
+        transport.stubRun(() => events.stream);
+        await startStreaming();
+
+        final stopped = runner.stop(agent);
+        await pumpEventQueue();
+        final switched = runner.switchThread(agent, 'thread-2');
+        await pumpEventQueue();
+
+        // The stop hasn't ended the turn, so the agent has not moved and no
+        // new turn can start on the new thread yet.
+        expect(threadId(), oldThread);
+        expect(agent.state.isRunning, isTrue);
+
+        cancel.complete();
+        await Future.wait([stopped, switched, run]);
+        await pumpEventQueue();
+
+        expect(threadId(), 'thread-2');
+        expect(agent.state.isRunning, isFalse);
+      });
+
+      test('sends no stop request when the agent closes meanwhile', () async {
+        final cancel = Completer<void>();
+        events = StreamController<ag_ui.BaseEvent>(
+          onCancel: () => cancel.future,
+        );
+        transport.stubRun(() => events.stream);
+        await startStreaming();
+
+        final switched = runner.switchThread(agent, 'thread-2');
+        await agent.close();
+        cancel.complete();
+        await switched;
+        await run;
+
+        expect(threadId(), oldThread);
+        transport.verifyNoStop();
       });
     });
 

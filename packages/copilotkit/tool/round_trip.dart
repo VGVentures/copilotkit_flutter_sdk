@@ -22,8 +22,8 @@ import 'dart:io';
 import 'package:ack/ack.dart';
 import 'package:ag_ui/ag_ui.dart' as ag_ui;
 import 'package:copilotkit/copilotkit.dart';
+import 'package:copilotkit/src/json/json.dart';
 import 'package:http/http.dart' as http;
-import 'package:json_utils/json_utils.dart';
 
 Future<void> main(List<String> arguments) => _RoundTripProbe().run(arguments);
 

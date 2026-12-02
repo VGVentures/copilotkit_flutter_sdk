@@ -20,7 +20,6 @@ jobs:
       copilotkit: ${{ steps.filter.outputs.copilotkit }}
       copilotkit_flutter: ${{ steps.filter.outputs.copilotkit_flutter }}
       example: ${{ steps.filter.outputs.example }}
-      json_utils: ${{ steps.filter.outputs.json_utils }}
     steps:
       - name: 📚 Git Checkout
         uses: actions/checkout@v7
@@ -37,20 +36,15 @@ jobs:
               - pubspec.lock
             copilotkit:
               - *shared
-              - packages/json_utils/**
               - packages/copilotkit/**
             copilotkit_flutter:
               - *shared
-              - packages/json_utils/**
               - packages/copilotkit/**
               - packages/copilotkit_flutter/**
             example:
               - *shared
               - packages/**
               - example/**
-            json_utils:
-              - *shared
-              - packages/json_utils/**
 
   copilotkit:
     needs: changes
@@ -81,23 +75,14 @@ jobs:
       min_coverage: 100
       coverage_excludes: '**/*.g.dart'
 
-  json_utils:
-    needs: changes
-    if: ${{ needs.changes.outputs.json_utils == 'true' }}
-    uses: VeryGoodOpenSource/very_good_workflows/.github/workflows/flutter_package.yml@v2
-    with:
-      working_directory: packages/json_utils
-      flutter_version_file: .fvmrc
-      min_coverage: 100
-
   docs:
     needs: changes
-    if: ${{ needs.changes.outputs.json_utils == 'true' || needs.changes.outputs.copilotkit == 'true' || needs.changes.outputs.copilotkit_flutter == 'true' }}
+    if: ${{ needs.changes.outputs.copilotkit == 'true' || needs.changes.outputs.copilotkit_flutter == 'true' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        package: [json_utils, copilotkit, copilotkit_flutter]
+        package: [copilotkit, copilotkit_flutter]
     defaults:
       run:
         shell: bash

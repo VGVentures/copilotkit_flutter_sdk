@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:copilotkit_flutter/copilotkit_flutter.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+
+import '../../../helpers/recording_client.dart';
 
 class _MockCopilotKitClient extends Mock implements CopilotKitClient;
 
@@ -137,6 +141,126 @@ void main() {
         );
 
         expect(client, isNull);
+      });
+    });
+
+    group('learning', () {
+      late RecordingClient client;
+
+      setUp(() => client = RecordingClient());
+
+      List<String> methods() => [for (final call in client.calls) call.method];
+
+      Widget kit({CopilotLearning? learning}) => CopilotKit.value(
+        client: client,
+        learning: learning,
+        child: const SizedBox(),
+      );
+
+      testWidgets('captures a trajectory while mounted', (tester) async {
+        await tester.pumpWidget(
+          kit(learning: const CopilotLearning(trajectoryId: 't1')),
+        );
+        expect(
+          client.calls.single,
+          const ClientCall('startTrajectory', ['t1']),
+        );
+
+        await tester.pumpWidget(const SizedBox());
+        expect(methods(), ['startTrajectory', 'stopTrajectory']);
+      });
+
+      testWidgets('starts and stops when learning is set and unset', (
+        tester,
+      ) async {
+        await tester.pumpWidget(kit());
+        await tester.pumpWidget(kit(learning: const CopilotLearning()));
+        await tester.pumpWidget(kit(learning: const CopilotLearning()));
+        await tester.pumpWidget(kit());
+        await tester.pumpWidget(const SizedBox());
+
+        expect(methods(), ['startTrajectory', 'stopTrajectory']);
+      });
+
+      testWidgets('moves the capture to a new client', (tester) async {
+        final other = RecordingClient();
+        await tester.pumpWidget(kit(learning: const CopilotLearning()));
+
+        await tester.pumpWidget(
+          CopilotKit.value(
+            client: other,
+            learning: const CopilotLearning(),
+            child: const SizedBox(),
+          ),
+        );
+        await tester.pumpWidget(const SizedBox());
+
+        expect(methods(), ['startTrajectory', 'stopTrajectory']);
+        expect(other.calls.map((call) => call.method), [
+          'startTrajectory',
+          'stopTrajectory',
+        ]);
+      });
+
+      testWidgets('restarts the capture when the configuration changes', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          kit(learning: const CopilotLearning(trajectoryId: 't1')),
+        );
+
+        await tester.pumpWidget(kit(learning: const CopilotLearning()));
+
+        expect(client.calls, const [
+          ClientCall('startTrajectory', ['t1']),
+          ClientCall('stopTrajectory', []),
+          ClientCall('startTrajectory', [null]),
+        ]);
+      });
+
+      testWidgets('does not start after it is disposed', (tester) async {
+        await tester.pumpWidget(kit(learning: const CopilotLearning()));
+        final gate = client.stopGate = Completer<void>();
+        await tester.pumpWidget(
+          kit(learning: const CopilotLearning(trajectoryId: 't2')),
+        );
+
+        // Disposed while the stop is still running, before the restart.
+        await tester.pumpWidget(const SizedBox());
+        gate.complete();
+        await tester.pump();
+
+        expect(
+          client.calls.where((call) => call.method == 'startTrajectory'),
+          hasLength(1),
+        );
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('captures nothing without learning', (tester) async {
+        await tester.pumpWidget(kit());
+        await tester.pumpWidget(const SizedBox());
+
+        expect(methods(), isEmpty);
+      });
+
+      testWidgets('maybeRead returns the client without depending on it', (
+        tester,
+      ) async {
+        CopilotKitClient? read;
+        await tester.pumpWidget(
+          CopilotKit.value(
+            client: client,
+            child: Builder(
+              builder: (context) {
+                read = CopilotKit.maybeRead(context);
+                return const SizedBox();
+              },
+            ),
+          ),
+        );
+
+        expect(read, same(client));
       });
     });
   });

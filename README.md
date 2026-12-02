@@ -1,20 +1,45 @@
 # CopilotKit Flutter SDK
 
+[![Very Good Ventures][logo_black]][very_good_ventures_link_light]
+[![Very Good Ventures][logo_white]][very_good_ventures_link_dark]
+
+Developed with 💙 by [Very Good Ventures][very_good_ventures_link] 🦄
+
+[![ci][ci_badge]][ci_link]
+[![coverage][coverage_badge]][ci_link]
+[![pub package][pub_badge]][pub_link]
+[![License: MIT][license_badge]][license_link]
+[![style: very good analysis][very_good_analysis_badge]][very_good_analysis_link]
+
+---
+
 This repository holds the Flutter SDK for [CopilotKit](https://copilotkit.ai),
 a port of the CopilotKit React Native SDK. A Flutter app uses it to chat with an
 agent on a Copilot Runtime over AG-UI: replies stream in, the agent calls tools
 that run in the app and render Flutter widgets in the chat, and it answers from
 data the app shares with it.
 
-<!-- prettier-ignore -->
-> [!WARNING]
-> This is a **beta** version of the official CopilotKit Flutter SDK. The API may
-> change between releases, and it is not yet recommended for production use.
-> Please [open an issue](https://github.com/VGVentures/copilotkit_flutter_sdk/issues)
-> if you run into a problem.
+## Install from pub.dev
 
-This guide gets you from a fresh clone to the demo app running on a simulator,
-emulator, or device.
+To use the SDK in your app, add the Flutter package:
+
+```sh
+flutter pub add copilotkit_flutter
+```
+
+For Dart without Flutter, add the core instead:
+
+```sh
+dart pub add copilotkit
+```
+
+| Package | What it is |
+| --- | --- |
+| [`copilotkit_flutter`](https://pub.dev/packages/copilotkit_flutter) | Flutter widgets and blocs. Re-exports the core. |
+| [`copilotkit`](https://pub.dev/packages/copilotkit) | Pure Dart core: the client, agents, tools and the AG-UI transport. |
+
+The rest of this README gets you from a fresh clone to the demo app running on
+a simulator, emulator, or device.
 
 ## Prerequisites
 
@@ -131,8 +156,9 @@ The repository is a Dart pub workspace with three packages.
 ## Development
 
 To set up the repository, run the checks CI runs, and open a pull request,
-see [`CONTRIBUTING.md`](CONTRIBUTING.md). The architecture and the project
-conventions are in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+see [`CONTRIBUTING.md`](CONTRIBUTING.md). The architecture is in
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), and the project conventions
+are in [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md).
 
 ## Security and conduct
 
@@ -143,3 +169,18 @@ part in this project is expected to follow the
 ## License
 
 Released under the [MIT License](LICENSE).
+
+[ci_badge]: https://github.com/VGVentures/copilotkit_flutter_sdk/actions/workflows/main.yaml/badge.svg
+[ci_link]: https://github.com/VGVentures/copilotkit_flutter_sdk/actions/workflows/main.yaml
+[coverage_badge]: https://raw.githubusercontent.com/VGVentures/copilotkit_flutter_sdk/main/coverage_badge.svg
+[license_badge]: https://img.shields.io/badge/license-MIT-blue.svg
+[license_link]: https://opensource.org/licenses/MIT
+[logo_black]: https://raw.githubusercontent.com/VGVentures/very_good_brand/main/styles/README/vgv_logo_black.png#gh-light-mode-only
+[logo_white]: https://raw.githubusercontent.com/VGVentures/very_good_brand/main/styles/README/vgv_logo_white.png#gh-dark-mode-only
+[pub_badge]: https://img.shields.io/pub/v/copilotkit_flutter.svg
+[pub_link]: https://pub.dev/packages/copilotkit_flutter
+[very_good_analysis_badge]: https://img.shields.io/badge/style-very_good_analysis-B22C89.svg
+[very_good_analysis_link]: https://pub.dev/packages/very_good_analysis
+[very_good_ventures_link]: https://verygood.ventures
+[very_good_ventures_link_dark]: https://verygood.ventures#gh-dark-mode-only
+[very_good_ventures_link_light]: https://verygood.ventures#gh-light-mode-only

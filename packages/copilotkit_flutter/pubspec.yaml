@@ -1,27 +1,35 @@
 name: copilotkit_flutter
-description: Flutter widgets and blocs for the CopilotKit SDK.
+description: Flutter widgets and blocs for the CopilotKit SDK. Add agent chat, frontend tools, shared state and human-in-the-loop to a Flutter app.
 version: 0.1.0
 publish_to: none
+repository: https://github.com/VGVentures/copilotkit_flutter_sdk/tree/main/packages/copilotkit_flutter
+issue_tracker: https://github.com/VGVentures/copilotkit_flutter_sdk/issues
+topics:
+  - ai
+  - agents
+  - copilotkit
+  - ag-ui
+  - chat
 
 environment:
   sdk: ^3.13.0
-  flutter: ^3.47.0
+  flutter: ">=3.47.0"
 
 resolution: workspace
 
 dependencies:
+  ack: ^1.7.0
   bloc: ^9.2.1
   bloc_concurrency: ^0.3.0
   collection: ^1.19.1
   copilotkit: ^0.1.0
-  equatable: ^3.0.0
+  equatable: ">=2.1.0 <4.0.0"
   flutter:
     sdk: flutter
   flutter_bloc: ^9.1.1
   uuid: ^4.6.0
 
 dev_dependencies:
-  ack: ^1.7.0
   api_summary: ^1.2.0
   bloc_test: ^10.0.0
   flutter_test:

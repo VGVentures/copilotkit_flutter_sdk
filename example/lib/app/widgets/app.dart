@@ -1,5 +1,6 @@
 import 'package:copilotkit_flutter/copilotkit_flutter.dart';
 import 'package:example/app/error_logger.dart';
+import 'package:example/app/thread_id_store.dart';
 import 'package:example/chat/chat.dart';
 import 'package:example/demo/demo.dart';
 import 'package:flutter/material.dart';
@@ -7,6 +8,17 @@ import 'package:flutter/material.dart';
 class const App({
   /// Copilot Runtime URL from `--dart-define=RUNTIME_URL=...`.
   required final String runtimeUrl,
+
+  /// The conversation's thread, kept across launches (see `ThreadIdStore`).
+  required final String threadId,
+
+  /// Keeps the thread the user switches to, so the next launch opens it.
+  /// `null` for none.
+  final ThreadIdStore? _threadIdStore,
+
+  /// Whether to capture a trajectory for Automatic Learning, from
+  /// `--dart-define=LEARNING=true`.
+  final bool learning = false,
 
   /// Receives the SDK's errors.
   final ErrorLogger _logger = const ErrorLogger(),
@@ -19,17 +31,29 @@ class const App({
     final app = MaterialApp(
       title: 'CopilotKit',
       theme: ThemeData(colorSchemeSeed: const Color(0xFF6766FC)),
+      navigatorObservers: [CopilotNavigatorObserver()],
       home: isValid
-          ? const WeatherDemo(
-              child: CopilotAgentScope(
-                agentId: ChatPage.agentId,
-                child: ChatPage(header: TodoPanel()),
+          ? WeatherDemo(
+              child: BarChartDemo(
+                child: CopilotAgentScope(
+                  agentId: ChatPage.agentId,
+                  threadId: threadId,
+                  child: ChatPage(
+                    header: const TodoPanel(),
+                    onThreadSelected: _threadIdStore?.save,
+                  ),
+                ),
               ),
             )
           : const _MissingRuntimeScreen(),
     );
     if (!isValid) return app;
-    return CopilotKit(runtimeUrl: uri, onError: _logger.call, child: app);
+    return CopilotKit(
+      runtimeUrl: uri,
+      onError: _logger.call,
+      learning: learning ? const CopilotLearning() : null,
+      child: app,
+    );
   }
 }
 

@@ -1,8 +1,8 @@
 import 'package:ag_ui/ag_ui.dart' as ag_ui;
 import 'package:copilotkit/src/agent/models/copilot_agent_state.dart';
 import 'package:copilotkit/src/agent/models/run_error.dart';
+import 'package:copilotkit/src/json/json.dart';
 import 'package:copilotkit/src/messages/messages.dart';
-import 'package:json_utils/json_utils.dart';
 import 'package:meta/meta.dart';
 
 /// Applies AG-UI events to a [CopilotAgentState].

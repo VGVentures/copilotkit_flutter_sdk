@@ -1,0 +1,19 @@
+# Checked in for CI (api_summary); not part of the published package.
+api.txt
+
+# Local output that .gitignore doesn't list: dart doc and logs.
+doc/api/
+*.log
+
+# Pub skips .gitignore in a directory that has a .pubignore, so the rules
+# below repeat .gitignore. Keep the two in sync.
+
+# Files and directories created by pub
+.dart_tool/
+.packages
+build/
+pubspec.lock
+
+# Test related
+coverage/
+
