@@ -25,7 +25,7 @@ import 'package:meta/meta.dart';
 class CopilotKitClient({
   required Uri runtimeUrl,
   final HeadersBuilder? _headers,
-  final Map<String, Object?>? _properties,
+  Map<String, Object?>? properties,
   final CopilotErrorHandler? _onError,
   @visibleForTesting AgentTransport? transport,
   @visibleForTesting ThreadsClient? threads,
@@ -35,8 +35,9 @@ class CopilotKitClient({
   /// `https://host/api/copilotkit`.
   ///
   /// `headers` builds the headers sent with each run, e.g. for auth.
-  /// `properties` are sent with every run as its forwarded props, e.g. a
-  /// model's `toJson()`.
+  /// [properties] are sent with every run as its forwarded props, e.g. a
+  /// model's `toJson()`; [setProperty] and [removeProperty] change them
+  /// later.
   /// `onError` is called with errors instead of throwing them; without it
   /// they are logged. [transport] replaces the transport to
   /// [runtimeUrl] in tests, [threads] the client of its thread routes, and
@@ -62,6 +63,8 @@ class CopilotKitClient({
 
   final _context = AgentContextStore();
 
+  final Map<String, Object?> _properties = {...?properties};
+
   late final _runner = AgentRunner(
     transport: _transport,
     onError: _report,
@@ -71,7 +74,9 @@ class CopilotKitClient({
       context: _context,
       onError: _report,
       headers: _headers,
-      properties: _properties,
+      // A copy per run, so a later change never reaches a run already built.
+      properties: () =>
+          _properties.isEmpty ? null : Map.unmodifiable(_properties),
     ),
     toolCalls: ToolCallRunner(tools: _tools, onError: _report),
     connector: ThreadConnector(
@@ -281,6 +286,23 @@ class CopilotKitClient({
   /// [HumanInTheLoopTool].
   void respondToToolCall(String toolCallId, Object? result) =>
       _runner.respond(toolCallId, result);
+
+  /// The forwarded props sent with every run, by key. A read-only view.
+  ///
+  /// They start as the `properties` given to [CopilotKitClient.new].
+  Map<String, Object?> get properties => UnmodifiableMapView(_properties);
+
+  /// Sets the forwarded prop [key] to [value]; every run that starts after
+  /// this sends it.
+  ///
+  /// [value] must be JSON. Use it for a prop that something set up after the
+  /// client, like a widget that turns a runtime feature on while it is
+  /// mounted, needs on every run. A prop for one run only belongs in
+  /// [runAgent]'s `forwardedProps`.
+  void setProperty(String key, Object? value) => _properties[key] = value;
+
+  /// Removes the forwarded prop [key]. Does nothing if there is none.
+  void removeProperty(String key) => _properties.remove(key);
 
   /// Adds [entry]; every run sends it to the agent.
   void addContext(AgentContextEntry entry) => _context.add(entry);
