@@ -58,7 +58,7 @@ void main() {
       }
     }
 
-    testWidgets('renders nothing while the surface is building', (
+    testWidgets('renders a building row while the surface is building', (
       tester,
     ) async {
       await tester.pumpWidget(chat());
@@ -73,6 +73,41 @@ void main() {
         findsOneWidget,
       );
       expect(find.byType(A2uiSurface), findsNothing);
+      expect(find.text('Building the interface…'), findsOneWidget);
+    });
+
+    testWidgets('replaces the building row with the painted surface in the '
+        'same row', (tester) async {
+      await tester.pumpWidget(chat());
+
+      await replay(tester, loadA2uiConversations('a2ui_building_painted'));
+
+      expect(find.text('Building the interface…'), findsNothing);
+      expect(find.text('Hello, Lima'), findsOneWidget);
+      expect(tester.takeAnnouncements(), hasLength(1));
+    });
+
+    testWidgets('renders failed and rejected rows', (tester) async {
+      await tester.pumpWidget(chat());
+
+      await replay(tester, loadA2uiConversations('a2ui_failed'));
+      await replay(tester, [
+        [
+          ...agent.state.messages,
+          ...loadA2uiActivities('a2ui_unknown_catalog'),
+        ],
+      ]);
+
+      expect(
+        find.text('Could not generate a valid interface after 2 attempts.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Invalid A2UI components: No component has the id "root".'),
+        findsOneWidget,
+      );
+      expect(find.text('This interface could not be shown.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('keeps the surface as snapshots repeat createSurface', (

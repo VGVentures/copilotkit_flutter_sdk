@@ -45,6 +45,37 @@ void main() {
       expect(A2uiActivityRenderer.activityType, 'a2ui-surface');
     });
 
+    testWidgets('hides the A2UI plumbing rows from the chats below', (
+      tester,
+    ) async {
+      ChatRowFilter? filter;
+      agent.setMessages([loadA2uiActivities('activity_snapshots').last]);
+
+      await tester.pumpWidget(
+        app(
+          child: Builder(
+            builder: (context) {
+              filter = ChatRowFilterScope.maybeOf(context);
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+
+      expect(filter, A2uiActivityRenderer.hiddenChatRows);
+      expect(filter!.toolNames, {'render_a2ui', 'log_a2ui_event'});
+      expect(
+        filter!.hidesMessage(
+          const UserMessage(
+            id: 'u',
+            content: 'clicked',
+            name: 'a2ui_action_context_AAAA',
+          ),
+        ),
+        isTrue,
+      );
+    });
+
     test('registers the v0.9 and v1.0 basic catalogs by default', () {
       expect(A2uiActivityRenderer.basicCatalogs.map((c) => c.id), [
         BasicCatalog.v0_9Id,
@@ -105,7 +136,7 @@ void main() {
       expect(kept.surface, same(surface.surface));
     });
 
-    testWidgets('reports rejected operations and renders what applied', (
+    testWidgets('shows rejected operations as a row, without throwing', (
       tester,
     ) async {
       agent.setMessages(const [
@@ -126,8 +157,9 @@ void main() {
       await tester.pumpWidget(app());
       await tester.pump();
 
-      expect(tester.takeException(), isA<A2uiCatalogError>());
+      expect(tester.takeException(), isNull);
       expect(find.byType(A2uiSurface), findsNothing);
+      expect(find.text('This interface could not be shown.'), findsOneWidget);
     });
 
     testWidgets('disposes the surfaces with the renderer', (tester) async {

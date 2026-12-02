@@ -44,13 +44,16 @@ packages/copilotkit_flutter   Flutter, re-exports copilotkit
               agent and renders the A2UI surfaces of `a2ui-surface`
               activities with `a2ui_flutter` and its catalogs
               (A2uiActivityRenderer), kept per thread in an
-              A2uiSurfaceRegistry (A2uiSurfaceView)
+              A2uiSurfaceRegistry with their lifecycle statuses
+              (A2uiSurfaceView), and hides its plumbing rows from
+              the chat
   agent       CopilotAgentScope, AgentStateBuilder
   tools       CopilotTool, CopilotHumanInTheLoop, ToolRenderer,
               ToolCallWidget
   context     CopilotContext
   chat        CopilotChatProvider, and CopilotChatBloc: a thin adapter
-              from an agent to a chat UI
+              from an agent to a chat UI; ChatRowFilterScope hides
+              rows by tool and message name
   threads     ThreadsBloc: a thin adapter from the threads client to a
               threads UI, kept live by the thread metadata channel
   memories    MemoriesBloc: a thin adapter from the memories client to
@@ -172,7 +175,7 @@ barrel:
 | | `client` | Client | `run`, `transport`, `threads`, `memories`, `trajectory`, `messages`, `agent`, `tools`, `context` |
 | `copilotkit_flutter` | `client` | Presentation | the core |
 | | `activities` | Presentation | the core |
-| | `a2ui` | Presentation | `activities`, `agent`, `client`, `context`, the core |
+| | `a2ui` | Presentation | `activities`, `agent`, `chat`, `client`, `context`, the core |
 | | `agent`, `tools`, `context` | Presentation | `client`, the core |
 | | `chat` | Presentation | `client`, the core |
 | | `learning` | Presentation | `client`, `agent`, `tools`, the core |
@@ -319,6 +322,19 @@ reorders the activities applied, rebuilds the surfaces from scratch. Each
 `ActivityWidget` renders, with `A2uiSurfaceView`, the surfaces its activity
 created (`ownerMessageId`), so a later activity updates a surface in place,
 in the row where it was born.
+
+The registry also keeps each surface's `A2uiSurfaceStatus`
+([ADR 0021](adr/0021-a2ui-surface-lifecycle.md)). A status-only activity
+(the middleware's `building`, `retrying` or `failed`) is kept under the
+activity's id until its operations name a surface, and the status then
+moves to the surface id as ready. Operations rejected before a surface
+exists make it rejected; rejected later, the surface keeps its last tree
+and is ready but stale. Every error goes once to the registry's `errors`,
+and is logged. `A2uiActivityRenderer` wraps its child in a
+`ChatRowFilterScope` that hides the `render_a2ui` and `log_a2ui_event` tool
+calls and the `a2ui_action_context_*` messages; `CopilotChatProvider` maps
+rows with the filters of the scopes above it, so `chat` learns names to
+hide without importing `a2ui`.
 
 An agent opened on an existing thread, or switched to one, gets its
 conversation back through `AgentRunner`'s `ThreadConnector`: it clears the

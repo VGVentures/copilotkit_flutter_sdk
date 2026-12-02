@@ -22,6 +22,11 @@ void main() {
       'a2ui_update_turn',
       'a2ui_delete_surface',
       'a2ui_history_snapshot',
+      'a2ui_building_painted',
+      'a2ui_retrying_painted',
+      'a2ui_failed',
+      'a2ui_invalid_after_good',
+      'a2ui_unknown_catalog',
     ];
 
     for (final name in names) {
@@ -90,6 +95,11 @@ void main() {
         'a2ui_update_turn',
         'a2ui_delete_surface',
         'a2ui_history_snapshot',
+        'a2ui_building_painted',
+        'a2ui_retrying_painted',
+        'a2ui_failed',
+        'a2ui_invalid_after_good',
+        'a2ui_unknown_catalog',
       ]) {
         final fixture = loadFixture(name);
 
@@ -115,6 +125,57 @@ void main() {
           containsPair('createSurface', isA<Map<String, Object?>>()),
         );
       }
+    });
+
+    test('the A2UI lifecycle fixtures pin the pre-paint status shapes', () {
+      List<Map<String, Object?>> statusesOf(String name) => [
+        for (final event in loadFixture(
+          name,
+        ).events.whereType<ActivitySnapshotEvent>())
+          if (event.content case final Map<String, Object?> content
+              when content.containsKey('status'))
+            content,
+      ];
+      final issue = {
+        'code': isA<String>(),
+        'path': isA<String>(),
+        'message': isA<String>(),
+      };
+
+      expect(statusesOf('a2ui_building_painted'), [
+        {'status': 'building'},
+        {'status': 'building', 'progressTokens': 20},
+      ]);
+      expect(statusesOf('a2ui_retrying_painted'), [
+        {'status': 'building', 'debugExposure': 'collapsed'},
+        {
+          'status': 'retrying',
+          'attempt': 2,
+          'maxAttempts': 3,
+          'errors': [issue],
+          'debugExposure': 'collapsed',
+        },
+      ]);
+      expect(statusesOf('a2ui_failed'), [
+        {'status': 'building'},
+        containsPair('status', 'retrying'),
+        {
+          'status': 'failed',
+          'error': isA<String>(),
+          'attempts': everyElement({
+            'attempt': isA<int>(),
+            'ok': false,
+            'errors': [issue],
+          }),
+          'maxAttempts': 2,
+        },
+        {'status': 'building'},
+        {
+          'status': 'failed',
+          'error': isA<String>(),
+          'errors': [issue],
+        },
+      ]);
     });
 
     test('dropped_connection ends without a terminal event', () {

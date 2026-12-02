@@ -241,8 +241,57 @@ the card bound to it rebuilds:
 {"version": "v0.9", "updateDataModel": {"surfaceId": "cities", "path": "/items/1", "value": {"name": "Arequipa"}}}
 ```
 
-Loading and error states and user actions are not handled yet. Operations
-the renderer rejects are reported to `FlutterError.reportError`.
+### Loading and error states
+
+Before a surface paints, the runtime reports where it is, and
+`A2uiSurfaceRegistry.statuses` keeps it as an `A2uiSurfaceStatus`:
+
+- `A2uiSurfaceBuilding`: the agent is generating it (`progressTokens` is a
+  rough count of what streamed so far).
+- `A2uiSurfaceRetrying`: the runtime rejected an attempt and the agent is
+  trying again (`attempt` of `maxAttempts`, with the `errors` found).
+- `A2uiSurfaceReady`: it is painted. When later operations fail, it keeps
+  its last tree and `isStale` is `true` until operations apply again.
+- `A2uiSurfaceFailed`: the agent gave up (`error`).
+- `A2uiSurfaceRejected`: the app couldn't apply its operations, like a
+  surface of a catalog it doesn't render (`cause`).
+
+The chat shows a small row of text for building, retrying, failed and
+rejected surfaces. Give `CopilotA2ui` (or `A2uiActivityRenderer`) builders
+to show your own, or give them to one `A2uiSurfaceView`:
+
+```dart
+CopilotA2ui(
+  protocol: A2uiProtocol.v1_0,
+  building: (context, status) => const LinearProgressIndicator(),
+  failed: (context, status) => ErrorRow(message: status.error),
+  rejected: (context, status) => const ErrorRow(message: 'Unavailable'),
+  child: const ChatPage(),
+)
+```
+
+The default building row announces once to screen readers that the
+surface is building; a builder of your own makes its own announcement.
+
+Malformed operations never throw: the registry's `errors`, and
+`errorsOf(surfaceId)` for one surface, report them once, together with the
+errors a surface raises while it renders, and they are logged with
+`dart:developer`. They are not sent to the agent.
+
+The chat hides the runtime's A2UI plumbing below the renderer: the
+`render_a2ui` and `log_a2ui_event` tool calls and the
+`a2ui_action_context_*` messages (`A2uiActivityRenderer.hiddenChatRows`).
+Put `CopilotChatProvider` below `CopilotA2ui` for that. Hide more rows with
+a `ChatRowFilterScope`:
+
+```dart
+ChatRowFilterScope(
+  filter: const ChatRowFilter(toolNames: {'log_analytics'}),
+  child: const ChatPage(),
+)
+```
+
+User actions are not handled yet.
 
 ## Learning from what the user does
 

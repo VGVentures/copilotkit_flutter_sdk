@@ -80,5 +80,45 @@ void main() {
 
       expect(rows, [const ChatToolCallRow(call)]);
     });
+
+    test('leaves out the messages and tool calls its filter hides', () {
+      const plumbing = ToolCallView(
+        id: 'c2',
+        name: 'render_a2ui',
+        status: ToolCallStatus.complete,
+      );
+      const withCalls = AssistantMessage(
+        id: 'a2',
+        content: 'Here it is',
+        toolCalls: [
+          ToolCall(id: 'c1', name: 'showWeather', arguments: '{}'),
+          ToolCall(id: 'c2', name: 'render_a2ui', arguments: '{}'),
+        ],
+      );
+      const hidden = UserMessage(
+        id: 'u2',
+        content: 'Clicked',
+        name: 'a2ui_action_context_x',
+      );
+
+      final rows =
+          const ChatRowMapper(
+            filter: ChatRowFilter(
+              toolNames: {'render_a2ui'},
+              messageNamePrefixes: {'a2ui_action_context_'},
+            ),
+          )(
+            agentState.copyWith(
+              messages: [user, hidden, withCalls],
+              toolCalls: [call, plumbing],
+            ),
+          );
+
+      expect(rows, [
+        const ChatMessageRow(user),
+        const ChatMessageRow(withCalls),
+        const ChatToolCallRow(call),
+      ]);
+    });
   });
 }

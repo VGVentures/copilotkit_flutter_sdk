@@ -15,6 +15,7 @@ void main() {
         A2uiSurfaceError(messageId: 'a', error: error),
         isNot(A2uiSurfaceError(messageId: 'b', error: error)),
       );
+      expect(A2uiSurfaceError(error: error).messageId, isNull);
     });
   });
 }

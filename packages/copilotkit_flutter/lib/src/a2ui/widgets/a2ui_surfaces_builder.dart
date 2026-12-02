@@ -5,7 +5,7 @@ import 'package:copilotkit_flutter/src/a2ui/models/a2ui_surface_entry.dart';
 import 'package:flutter/widgets.dart';
 
 /// Builds a widget from the surfaces of [registry], and builds it again
-/// every time they change.
+/// every time they or their statuses change.
 class A2uiSurfacesBuilder extends StatefulWidget {
   /// Creates a widget built from the surfaces of [registry] with [builder].
   const new({required this.registry, required this.builder, super.key});
@@ -14,6 +14,9 @@ class A2uiSurfacesBuilder extends StatefulWidget {
   final A2uiSurfaceRegistry registry;
 
   /// Builds the widget from the surfaces, by surface id.
+  ///
+  /// Read their statuses from the registry's
+  /// [A2uiSurfaceRegistry.statuses].
   final Widget Function(
     BuildContext context,
     Map<String, A2uiSurfaceEntry> surfaces,
@@ -25,28 +28,36 @@ class A2uiSurfacesBuilder extends StatefulWidget {
 }
 
 class _A2uiSurfacesBuilderState extends State<A2uiSurfacesBuilder> {
-  late StreamSubscription<Object?> _subscription;
+  late List<StreamSubscription<Object?>> _subscriptions;
 
   @override
   void initState() {
     super.initState();
-    _subscription = _listen();
+    _subscriptions = _listen();
   }
 
-  StreamSubscription<Object?> _listen() =>
-      widget.registry.stream.listen((_) => setState(() {}));
+  List<StreamSubscription<Object?>> _listen() => [
+    widget.registry.stream.listen((_) => setState(() {})),
+    widget.registry.statusChanges.listen((_) => setState(() {})),
+  ];
+
+  void _cancel() {
+    for (final subscription in _subscriptions) {
+      unawaited(subscription.cancel());
+    }
+  }
 
   @override
   void didUpdateWidget(A2uiSurfacesBuilder oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.registry == oldWidget.registry) return;
-    unawaited(_subscription.cancel());
-    _subscription = _listen();
+    _cancel();
+    _subscriptions = _listen();
   }
 
   @override
   void dispose() {
-    unawaited(_subscription.cancel());
+    _cancel();
     super.dispose();
   }
 

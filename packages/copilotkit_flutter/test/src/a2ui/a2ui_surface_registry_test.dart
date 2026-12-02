@@ -436,6 +436,230 @@ void main() {
       expect(emitted.single.keys, ['weather']);
     });
 
+    group('statuses', () {
+      Future<List<Map<String, A2uiSurfaceStatus>>> statusesOf(
+        String fixture,
+      ) async {
+        final seen = <Map<String, A2uiSurfaceStatus>>[];
+        final subscription = registry.statusChanges.listen(seen.add);
+        await replay(loadA2uiConversations(fixture));
+        await subscription.cancel();
+        return seen;
+      }
+
+      test('are empty before any activity', () {
+        expect(registry.statuses, isEmpty);
+        expect(registry.idsShownAt('a2ui-surface-call-1'), isEmpty);
+      });
+
+      test('move a building activity onto its surface once painted', () async {
+        const id = 'a2ui-surface-call-1';
+
+        final seen = await statusesOf('a2ui_building_painted');
+
+        expect(seen, [
+          {id: const A2uiSurfaceBuilding(messageId: id)},
+          {id: const A2uiSurfaceBuilding(messageId: id, progressTokens: 20)},
+          {'greeting': const A2uiSurfaceReady(messageId: id)},
+        ]);
+        expect(registry.idsShownAt(id), ['greeting']);
+        expect(errors, isEmpty);
+      });
+
+      test('map a retrying activity, then its painted surface', () async {
+        const id = 'a2ui-surface-call-outer';
+
+        final seen = await statusesOf('a2ui_retrying_painted');
+
+        expect(seen, [
+          {id: const A2uiSurfaceBuilding(messageId: id)},
+          {
+            id: const A2uiSurfaceRetrying(
+              messageId: id,
+              attempt: 2,
+              maxAttempts: 3,
+              errors: [
+                A2uiIssue(
+                  code: 'unknown_component',
+                  path: 'components[0].component',
+                  message:
+                      'Unknown component "Carousel"; the catalog has no '
+                      'such component.',
+                ),
+              ],
+            ),
+          },
+          {'greeting': const A2uiSurfaceReady(messageId: id)},
+        ]);
+      });
+
+      test('keep failed activities under their message ids', () async {
+        await replay(loadA2uiConversations('a2ui_failed'));
+
+        expect(registry.surfaces, isEmpty);
+        expect(registry.statuses, {
+          'a2ui-surface-call-outer': const A2uiSurfaceFailed(
+            messageId: 'a2ui-surface-call-outer',
+            error: 'Could not generate a valid interface after 2 attempts.',
+          ),
+          'a2ui-surface-call-2': const A2uiSurfaceFailed(
+            messageId: 'a2ui-surface-call-2',
+            error: 'Invalid A2UI components: No component has the id "root".',
+            errors: [
+              A2uiIssue(
+                code: 'no_root',
+                path: 'components',
+                message: 'No component has the id "root".',
+              ),
+            ],
+          ),
+        });
+        expect(registry.idsShownAt('a2ui-surface-call-2'), [
+          'a2ui-surface-call-2',
+        ]);
+        expect(errors, isEmpty);
+      });
+
+      test('keep the last good tree, stale, when a later snapshot fails '
+          'validation', () async {
+        final conversations = loadA2uiConversations('a2ui_invalid_after_good');
+        final turn = conversations.indexWhere(
+          (messages) => messages.whereType<UserMessage>().length == 3,
+        );
+        await replay(conversations.take(turn).toList());
+        await pumpEventQueue();
+
+        final entry = registry.surfaces['cities']!;
+        expect(entry.surface.componentsModel.get('root')?.type, 'Column');
+        expect(
+          registry.statuses['cities'],
+          const A2uiSurfaceReady(
+            messageId: 'a2ui-surface-cities-call-2',
+            isStale: true,
+          ),
+        );
+        expect(errors.single.messageId, 'a2ui-surface-cities-call-2');
+        expect(errors.single.surfaceId, 'cities');
+        expect(registry.idsShownAt('a2ui-surface-cities-call-2'), isEmpty);
+
+        await replay(conversations.skip(turn).toList());
+
+        expect(registry.surfaces['cities']!.surface, same(entry.surface));
+        expect(entry.surface.dataModel.get('/items/1/name'), 'Arequipa');
+        expect(
+          registry.statuses['cities'],
+          const A2uiSurfaceReady(messageId: 'a2ui-surface-cities-call-3'),
+        );
+        expect(errors, hasLength(1));
+      });
+
+      test('reject a surface of an unknown catalog with one error', () async {
+        await replay(loadA2uiConversations('a2ui_unknown_catalog'));
+        await pumpEventQueue();
+
+        expect(registry.surfaces, isEmpty);
+        expect(
+          registry.statuses['trip'],
+          isA<A2uiSurfaceRejected>()
+              .having((s) => s.messageId, 'messageId', 'a2ui-surface-call-1')
+              .having((s) => s.cause, 'cause', isA<A2uiCatalogError>()),
+        );
+        expect(registry.idsShownAt('a2ui-surface-call-1'), ['trip']);
+        expect(errors.single.error, isA<A2uiCatalogError>());
+      });
+
+      test('mark a painted surface stale when its activity goes back to a '
+          'status, and ready when it paints again', () async {
+        final painted = loadA2uiActivities('a2ui_building_painted').last;
+        agent.setMessages([painted]);
+        await pumpEventQueue();
+
+        agent.setMessages([
+          ActivityMessage(
+            id: painted.id,
+            activityType: 'a2ui-surface',
+            content: const {'status': 'failed', 'error': 'Bad data.'},
+          ),
+        ]);
+        await pumpEventQueue();
+
+        expect(registry.surfaces.keys, ['greeting']);
+        expect(registry.statuses, {
+          'greeting': A2uiSurfaceReady(messageId: painted.id, isStale: true),
+        });
+
+        agent.setMessages([painted]);
+        await pumpEventQueue();
+
+        expect(registry.statuses, {
+          'greeting': A2uiSurfaceReady(messageId: painted.id),
+        });
+      });
+
+      test('key a rejection of operations that name no surface by message '
+          'id', () async {
+        agent.setMessages([
+          _activity('broken', [
+            {'version': 'v0.9'},
+          ]),
+        ]);
+        await pumpEventQueue();
+
+        expect(registry.statuses['broken'], isA<A2uiSurfaceRejected>());
+        expect(registry.idsShownAt('broken'), ['broken']);
+      });
+
+      test('drop the status of a deleted surface', () async {
+        await replay(loadA2uiConversations('a2ui_delete_surface'));
+
+        expect(registry.statuses, isEmpty);
+      });
+    });
+
+    group('errors', () {
+      test('reports an error a surface raises while it renders, once, on '
+          'its own stream', () async {
+        agent.setMessages([loadA2uiActivities('a2ui_building_painted').last]);
+        await pumpEventQueue();
+        final ofGreeting = <A2uiSurfaceError>[];
+        final ofOther = <A2uiSurfaceError>[];
+        registry.errorsOf('greeting').listen(ofGreeting.add);
+        registry.errorsOf('other').listen(ofOther.add);
+        final rendererError = A2uiRendererError(
+          code: 'INVALID_ACTION',
+          surfaceId: 'greeting',
+          message: 'Missing action name.',
+        );
+
+        await registry.surfaces['greeting']!.surface.dispatchError(
+          rendererError,
+        );
+        await pumpEventQueue();
+
+        final error = ofGreeting.single;
+        expect(errors, [error]);
+        expect(ofOther, isEmpty);
+        expect(error.messageId, isNull);
+        expect(error.surfaceId, 'greeting');
+        expect(error.error.code, 'INVALID_ACTION');
+        expect(error.error.message, 'Missing action name.');
+        expect(error.error.cause, same(rendererError));
+      });
+
+      test('reports a renderer error with an empty surface id as one of no '
+          'surface', () async {
+        agent.setMessages([loadA2uiActivities('a2ui_building_painted').last]);
+        await pumpEventQueue();
+
+        await registry.surfaces['greeting']!.surface.dispatchError(
+          A2uiRendererError(code: 'X', surfaceId: '', message: 'Odd.'),
+        );
+        await pumpEventQueue();
+
+        expect(errors.single.surfaceId, isNull);
+      });
+    });
+
     test('closes with the agent', () async {
       await replay(loadA2uiConversations('activity_snapshots'));
       final surface = registry.surfaces['weather']!.surface;

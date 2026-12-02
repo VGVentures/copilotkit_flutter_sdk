@@ -115,6 +115,54 @@ void main() {
       expect(blocs.last, same(blocs.first));
     });
 
+    testWidgets('maps rows with the filters of the scopes above', (
+      tester,
+    ) async {
+      late CopilotChatBloc bloc;
+      await tester.pumpWidget(
+        ChatRowFilterScope(
+          filter: const ChatRowFilter(messageNamePrefixes: {'hidden_'}),
+          child: build(
+            client: client,
+            agentId: 'default',
+            onBuild: (b) => bloc = b,
+          ),
+        ),
+      );
+
+      changes.add(
+        const CopilotAgentState(
+          agentId: 'default',
+          threadId: 't',
+          messages: [
+            UserMessage(id: 'u1', content: 'context', name: 'hidden_1'),
+            UserMessage(id: 'u2', content: 'Hi'),
+          ],
+        ),
+      );
+      await tester.pump();
+
+      expect(bloc.state.rows, [
+        const ChatMessageRow(UserMessage(id: 'u2', content: 'Hi')),
+      ]);
+    });
+
+    testWidgets('creates a new bloc when the filter changes', (tester) async {
+      final blocs = <CopilotChatBloc>[];
+      Widget filtered(Set<String> names) => ChatRowFilterScope(
+        filter: ChatRowFilter(toolNames: names),
+        child: build(client: client, agentId: 'default', onBuild: blocs.add),
+      );
+
+      await tester.pumpWidget(filtered({'a'}));
+      await tester.pumpWidget(filtered({'a'}));
+      await tester.pumpWidget(filtered({'b'}));
+
+      expect(blocs[1], same(blocs.first));
+      expect(blocs.last, isNot(same(blocs.first)));
+      expect(blocs.first.isClosed, isTrue);
+    });
+
     testWidgets('creates a new bloc when the agent changes', (tester) async {
       final blocs = <CopilotChatBloc>[];
 

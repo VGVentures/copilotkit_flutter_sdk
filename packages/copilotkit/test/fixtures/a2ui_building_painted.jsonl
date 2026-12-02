@@ -1,0 +1,11 @@
+{"fixture":{"source":"synthetic","basedOn":"@ag-ui/a2ui-middleware 0.0.10 and 0.0.16","note":"A render_a2ui call streams: the middleware sends {status: building} on TOOL_CALL_START, then {status: building, progressTokens} about every 20 estimated tokens of arguments, all on a2ui-surface-<toolCallId>, and the painted snapshot replaces them on the same message. Both versions send these shapes. Hand-built until the recorded fixtures of #247 replace it."}}
+{"type":"RUN_STARTED","threadId":"thread-a2ui-building","runId":"run-building-1","protocolVersion":"1.0","input":{"threadId":"thread-a2ui-building","runId":"run-building-1","state":{},"messages":[{"id":"user-1","role":"user","content":"Greet me."}],"tools":[],"context":[]}}
+{"type":"TOOL_CALL_START","toolCallId":"call-1","toolCallName":"render_a2ui","parentMessageId":"assistant-1"}
+{"type":"ACTIVITY_SNAPSHOT","messageId":"a2ui-surface-call-1","activityType":"a2ui-surface","content":{"status":"building"},"replace":true}
+{"type":"TOOL_CALL_ARGS","toolCallId":"call-1","delta":"{\"surfaceId\":\"greeting\",\"components\":[{\""}
+{"type":"ACTIVITY_SNAPSHOT","messageId":"a2ui-surface-call-1","activityType":"a2ui-surface","content":{"status":"building","progressTokens":20},"replace":true}
+{"type":"TOOL_CALL_ARGS","toolCallId":"call-1","delta":"id\":\"root\",\"component\":\"Text\",\"text\":{\"path\":\"/greeting\"}}],\"data\":{\"greeting\":\"Hello, Lima\"}}"}
+{"type":"ACTIVITY_SNAPSHOT","messageId":"a2ui-surface-call-1","activityType":"a2ui-surface","content":{"a2ui_operations":[{"version":"v0.9","createSurface":{"surfaceId":"greeting","catalogId":"https://a2ui.org/specification/v0_9/basic_catalog.json"}},{"version":"v0.9","updateComponents":{"surfaceId":"greeting","components":[{"id":"root","component":"Text","text":{"path":"/greeting"}}]}},{"version":"v0.9","updateDataModel":{"surfaceId":"greeting","path":"/","value":{"greeting":"Hello, Lima"}}}]},"replace":true}
+{"type":"TOOL_CALL_END","toolCallId":"call-1"}
+{"type":"TOOL_CALL_RESULT","messageId":"tool-1","toolCallId":"call-1","content":"{\"status\":\"rendered\"}","role":"tool"}
+{"type":"RUN_FINISHED","threadId":"thread-a2ui-building","runId":"run-building-1"}

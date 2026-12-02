@@ -91,6 +91,35 @@ void main() {
       expect(find.text('Lima'), findsOneWidget);
     });
 
+    testWidgets('passes its state builders to the renderer', (tester) async {
+      Widget building(BuildContext context, A2uiSurfaceStatus status) =>
+          const SizedBox();
+      Widget failed(BuildContext context, A2uiSurfaceFailed status) =>
+          const SizedBox();
+      Widget rejected(BuildContext context, A2uiSurfaceRejected status) =>
+          const SizedBox();
+
+      await tester.pumpWidget(
+        CopilotKit.value(
+          client: client,
+          child: CopilotA2ui(
+            protocol: A2uiProtocol.v1_0,
+            building: building,
+            failed: failed,
+            rejected: rejected,
+            child: const SizedBox(),
+          ),
+        ),
+      );
+
+      final renderer = tester.widget<A2uiActivityRenderer>(
+        find.byType(A2uiActivityRenderer),
+      );
+      expect(renderer.building, same(building));
+      expect(renderer.failed, same(failed));
+      expect(renderer.rejected, same(rejected));
+    });
+
     testWidgets('updates the schema when the protocol changes', (tester) async {
       await tester.pumpWidget(build());
 
