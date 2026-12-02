@@ -1,5 +1,5 @@
-// Local Copilot Runtime for the example app, based on the CopilotKit
-// React Native quickstart. Start it with ../start_runtime.sh.
+// Local Copilot Runtime for the example app. Start it with
+// ../start_runtime.sh.
 import { createServer } from "node:http";
 import { networkInterfaces } from "node:os";
 import {

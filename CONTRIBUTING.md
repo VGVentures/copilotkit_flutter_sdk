@@ -22,7 +22,7 @@ have one. A pull request with a fix is even better.
 
 Open an [issue](https://github.com/VGVentures/copilotkit_flutter_sdk/issues/new)
 that describes the feature and the problem it solves. If it's a feature of
-another CopilotKit SDK, such as the React Native SDK, link to its docs.
+another CopilotKit SDK, link to its docs.
 
 ## Contributing to documentation
 

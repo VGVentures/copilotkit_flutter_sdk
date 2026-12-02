@@ -4,8 +4,8 @@ CopilotKit Flutter SDK demo app.
 
 ## Local Copilot Runtime
 
-The app talks to a Copilot Runtime server, the same one the CopilotKit React
-Native quickstart uses. A local copy lives in `tool/runtime/`.
+The app talks to a Copilot Runtime server. A local one lives in
+`tool/runtime/`.
 
 **Requirements:** Node.js 20+ and an API key for the model provider.
 

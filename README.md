@@ -13,11 +13,10 @@ Developed with 💙 by [Very Good Ventures][very_good_ventures_link] 🦄
 
 ---
 
-This repository holds the Flutter SDK for [CopilotKit](https://copilotkit.ai),
-a port of the CopilotKit React Native SDK. A Flutter app uses it to chat with an
-agent on a Copilot Runtime over AG-UI: replies stream in, the agent calls tools
-that run in the app and render Flutter widgets in the chat, and it answers from
-data the app shares with it.
+This repository holds the Flutter SDK for [CopilotKit](https://copilotkit.ai).
+A Flutter app uses it to chat with an agent on a Copilot Runtime over AG-UI:
+replies stream in, the agent calls tools that run in the app and render Flutter
+widgets in the chat, and it answers from data the app shares with it.
 
 ## Install from pub.dev
 
