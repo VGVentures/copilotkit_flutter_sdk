@@ -19,8 +19,8 @@ class const ClientCall(
   List<Object?> get props => [method, arguments];
 }
 
-/// A [CopilotKitClient] that records the tool, context and trajectory calls
-/// made on it, in order.
+/// A [CopilotKitClient] that records the tool, context, property and
+/// trajectory calls made on it, in order.
 class RecordingClient extends Fake implements CopilotKitClient {
   /// The calls made so far.
   final List<ClientCall> calls = [];
@@ -47,6 +47,14 @@ class RecordingClient extends Fake implements CopilotKitClient {
 
   @override
   void removeContext(String id) => calls.add(ClientCall('removeContext', [id]));
+
+  @override
+  void setProperty(String key, Object? value) =>
+      calls.add(ClientCall('setProperty', [key, value]));
+
+  @override
+  void removeProperty(String key) =>
+      calls.add(ClientCall('removeProperty', [key]));
 
   @override
   Future<String?> startTrajectory({String? trajectoryId}) async {

@@ -37,8 +37,9 @@ class const RunStreamer({
   /// Builds the headers of each run, e.g. for auth.
   final HeadersBuilder? _headers,
 
-  /// Sent with every run as `RunAgentInput.forwardedProps`.
-  final Map<String, Object?>? _properties,
+  /// Returns what every run sends as `RunAgentInput.forwardedProps`, or
+  /// `null` for none; called once per run.
+  final Map<String, Object?>? Function()? _properties,
 
   /// Builds the input of each run.
   final RunInputBuilder _inputBuilder = const RunInputBuilder(),
@@ -64,7 +65,7 @@ class const RunStreamer({
         agent: agent.state,
         tools: _tools.tools.values,
         context: _context.entries,
-        properties: _properties,
+        properties: _properties?.call(),
         forwardedProps: turn.takeForwardedProps(),
       );
       headers = await _headers?.call() ?? const {};

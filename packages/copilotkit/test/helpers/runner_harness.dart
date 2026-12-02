@@ -37,7 +37,7 @@ class RunnerHarness {
       context: context,
       onError: report,
       headers: headers,
-      properties: properties,
+      properties: properties == null ? null : () => properties,
     );
     toolCalls = ToolCallRunner(tools: tools, onError: report);
     connector = ThreadConnector(

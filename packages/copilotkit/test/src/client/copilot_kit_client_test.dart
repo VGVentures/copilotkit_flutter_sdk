@@ -227,6 +227,52 @@ void main() {
         expect(sentInput().forwardedProps, {'userId': '42'});
       });
 
+      group('properties', () {
+        test('start as the ones given to the client', () {
+          expect(client.properties, {'userId': '42'});
+          expect(
+            () => client.properties['userId'] = '7',
+            throwsUnsupportedError,
+          );
+        });
+
+        test('are sent with every run after a change', () async {
+          client.setProperty('a2uiCatalogAvailable', true);
+          stubRun(const Stream.empty());
+          await client.runAgent('default');
+          expect(sentInput().forwardedProps, {
+            'userId': '42',
+            'a2uiCatalogAvailable': true,
+          });
+
+          client.removeProperty('userId');
+          stubRun(const Stream.empty());
+          await client.runAgent('default');
+          expect(sentInput().forwardedProps, {'a2uiCatalogAvailable': true});
+          expect(client.properties, {'a2uiCatalogAvailable': true});
+        });
+
+        test('are not sent once all are removed', () async {
+          client.removeProperty('userId');
+          stubRun(const Stream.empty());
+
+          await client.runAgent('default');
+
+          expect(sentInput().forwardedProps, isNull);
+        });
+
+        test('never change the props of a run already built', () async {
+          stubRun(const Stream.empty());
+          await client.runAgent('default');
+          final sent = sentInput().forwardedProps as Map<String, Object?>;
+
+          client.setProperty('userId', '7');
+
+          expect(sent, {'userId': '42'});
+          expect(() => sent['userId'] = '7', throwsUnsupportedError);
+        });
+      });
+
       test('opens an agent that was never opened', () async {
         stubRun(const Stream.empty());
 
