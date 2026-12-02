@@ -128,12 +128,11 @@ Tap and navigation capture (trajectories) is not part of this example.
 
 ## Run the app
 
-Pass the runtime URL with `--dart-define`. Flutter is pinned in the root
-`.fvmrc`, so use FVM:
+Pass the runtime URL with `--dart-define`:
 
 ```sh
 cd example
-fvm flutter run --dart-define=RUNTIME_URL=<runtime url>
+flutter run --dart-define=RUNTIME_URL=<runtime url>
 ```
 
 | Target | `RUNTIME_URL` |
@@ -149,13 +148,13 @@ with the runtime URL:
 
 ```sh
 cd example
-fvm flutter run -d chrome --dart-define=RUNTIME_URL=http://localhost:8200/api/copilotkit
+flutter run -d chrome --dart-define=RUNTIME_URL=http://localhost:8200/api/copilotkit
 ```
 
 The local runtime starts with `cors: true`, so the page may call it from any
 origin. A runtime that you run elsewhere must answer CORS preflight requests; see
 [Web and CORS](../packages/copilotkit/README.md#web-and-cors). To build for
-production, use `fvm flutter build web --wasm` with the same `--dart-define`;
+production, use `flutter build web --wasm` with the same `--dart-define`;
 CI builds the example this way on every change.
 
 Without a valid `RUNTIME_URL`, the app shows a **Runtime URL missing** screen

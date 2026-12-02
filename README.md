@@ -43,10 +43,9 @@ a simulator, emulator, or device.
 
 ## Prerequisites
 
-Install these tools before you start. Flutter itself is pinned by `.fvmrc`, so
-you install it through FVM.
+Install these tools before you start.
 
-- [FVM](https://fvm.app) (Flutter Version Management).
+- [Flutter](https://docs.flutter.dev/get-started/install) 3.47 or later.
 - Xcode for iOS, Android Studio (Android SDK) for Android, or both.
 - Node.js 20 or later, for the local Copilot Runtime.
 - An API key for a supported model provider: OpenAI (the default), Google
@@ -57,12 +56,10 @@ you install it through FVM.
 Follow these steps from the repository root. The runtime and the app run in two
 separate terminals.
 
-1. Install the pinned Flutter version and fetch the dependencies of every
-   package:
+1. Fetch the dependencies of every package:
 
    ```sh
-   fvm install
-   fvm flutter pub get
+   flutter pub get
    ```
 
 2. In a first terminal, export your model key and start the local runtime:
@@ -87,7 +84,7 @@ separate terminals.
 
    ```sh
    cd example
-   fvm flutter run --dart-define=RUNTIME_URL=http://localhost:8200/api/copilotkit
+   flutter run --dart-define=RUNTIME_URL=http://localhost:8200/api/copilotkit
    ```
 
    | Target | Runtime URL |

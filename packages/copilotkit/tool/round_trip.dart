@@ -1,7 +1,7 @@
 // Dev-only probe for the Copilot Runtime v2 contract.
 //
 // Usage:
-//   fvm dart run tool/round_trip.dart \
+//   dart run tool/round_trip.dart \
 //     --url http://localhost:8200/api/copilotkit \
 //     [--agent default] [--message "Hello"] [--via-client true]
 //     [--record test/fixtures/<name>.jsonl] [--tool true] [--state '{...}']

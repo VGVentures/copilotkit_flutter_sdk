@@ -55,17 +55,14 @@ cd copilotkit_flutter_sdk
 
 Install these tools first:
 
-- [FVM](https://fvm.app). The Flutter version is pinned in `.fvmrc`, so every
-  `flutter` and `dart` command runs through `fvm`.
+- [Flutter](https://docs.flutter.dev/get-started/install) 3.47 or later.
 - [Very Good CLI](https://cli.vgv.dev), to run the tests of every package.
 - Node.js 20 or later, for the spell checker and the local Copilot Runtime.
 
-Then install the pinned Flutter version and fetch the dependencies of every
-package in the workspace:
+Then fetch the dependencies of every package in the workspace:
 
 ```sh
-fvm install
-fvm flutter pub get
+flutter pub get
 ```
 
 To run the example app against a local runtime, follow the quick start in
@@ -99,13 +96,13 @@ Run them from the repository root before you push:
 1. Analyze the whole workspace:
 
    ```sh
-   fvm flutter analyze
+   flutter analyze
    ```
 
 2. Check the formatting:
 
    ```sh
-   fvm dart format --set-exit-if-changed .
+   dart format --set-exit-if-changed .
    ```
 
 3. Run every package's tests. Each package needs 100% line coverage:
@@ -125,7 +122,7 @@ Run them from the repository root before you push:
    `packages/copilotkit` and in `example`, and commit the result:
 
    ```sh
-   fvm dart run build_runner build
+   dart run build_runner build
    ```
 
 6. If you changed doc comments or a package README, generate the docs of
@@ -134,8 +131,8 @@ Run them from the repository root before you push:
    reports `Found 0 warnings and 0 errors`:
 
    ```sh
-   fvm dart doc --validate-links -o "$(mktemp -d)" packages/copilotkit
-   fvm dart doc --validate-links -o "$(mktemp -d)" packages/copilotkit_flutter
+   dart doc --validate-links -o "$(mktemp -d)" packages/copilotkit
+   dart doc --validate-links -o "$(mktemp -d)" packages/copilotkit_flutter
    ```
 
 7. Regenerate the `api.txt` of each package whose `test/api_test.dart`
@@ -148,8 +145,8 @@ Run them from the repository root before you push:
    also changes `copilotkit_flutter/api.txt`:
 
    ```sh
-   fvm dart run api_summary --write -p packages/copilotkit
-   fvm dart run api_summary --write -p packages/copilotkit_flutter
+   dart run api_summary --write -p packages/copilotkit
+   dart run api_summary --write -p packages/copilotkit_flutter
    ```
 
 CI also builds the example app for the web with WebAssembly.
@@ -160,7 +157,7 @@ running runtime. Add `--via-client true` to send the same request through
 
 ```sh
 cd packages/copilotkit
-fvm dart run tool/round_trip.dart --url http://localhost:8200/api/copilotkit
+dart run tool/round_trip.dart --url http://localhost:8200/api/copilotkit
 ```
 
 To check the replay, the thread routes and a reconnect against a running
@@ -171,7 +168,7 @@ them at a runtime without a Learning container:
 ```sh
 cd packages/copilotkit
 COPILOTKIT_LIVE_RUNTIME_URL=http://localhost:8200/api/copilotkit \
-  fvm dart run test/live_test.dart
+  dart run test/live_test.dart
 ```
 
 ### Step 6: Commit your changes
