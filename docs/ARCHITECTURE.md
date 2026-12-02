@@ -40,9 +40,10 @@ packages/copilotkit_flutter   Flutter, re-exports copilotkit
               starts its trajectory when `learning` is set
   activities  ActivityRenderer, ActivityWidget: render the agent's
               activity messages by activity type
-  a2ui        A2uiActivityRenderer: renders the A2UI surfaces of
-              `a2ui-surface` activities with `a2ui_flutter` and its
-              catalogs
+  a2ui        CopilotA2ui: advertises the app's A2UI catalog to the
+              agent and renders the A2UI surfaces of `a2ui-surface`
+              activities with `a2ui_flutter` and its catalogs
+              (A2uiActivityRenderer)
   agent       CopilotAgentScope, AgentStateBuilder
   tools       CopilotTool, CopilotHumanInTheLoop, ToolRenderer,
               ToolCallWidget
@@ -170,7 +171,7 @@ barrel:
 | | `client` | Client | `run`, `transport`, `threads`, `memories`, `trajectory`, `messages`, `agent`, `tools`, `context` |
 | `copilotkit_flutter` | `client` | Presentation | the core |
 | | `activities` | Presentation | the core |
-| | `a2ui` | Presentation | `activities`, the core |
+| | `a2ui` | Presentation | `activities`, `client`, `context`, the core |
 | | `agent`, `tools`, `context` | Presentation | `client`, the core |
 | | `chat` | Presentation | `client`, the core |
 | | `learning` | Presentation | `client`, `agent`, `tools`, the core |
@@ -203,8 +204,8 @@ it, so every package or app that builds a schema declares `ack` in its
 `a2ui_flutter` and `a2ui_core` are the A2UI renderer
 ([ADR 0018](adr/0018-a2ui-renderer.md)). Only the `a2ui` feature imports
 them, and its public signatures name their catalog types:
-`A2uiActivityRenderer.catalogs` is a list of `a2ui_flutter`
-`CatalogImplementation`s. Like `ack`, nothing re-exports them, so an app
+`CopilotA2ui.catalogs` and `A2uiActivityRenderer.catalogs` are lists of
+`a2ui_flutter` `CatalogImplementation`s. Like `ack`, nothing re-exports them, so an app
 that builds its own catalog declares `a2ui_flutter` and `a2ui_core` (and
 `json_schema_builder` for component schemas) in its `pubspec.yaml`, at
 versions that resolve with the exact ones `copilotkit_flutter` pins.
@@ -280,7 +281,9 @@ to the agent as an event, and `AgentRunner` starts the next run.
 every run. Props given to `runAgent` belong to its `Turn`: the turn's first
 run takes them and merges them over `properties`, and the runs after tool
 calls don't send them
-([ADR 0017](adr/0017-run-scoped-forwarded-props.md)).
+([ADR 0017](adr/0017-run-scoped-forwarded-props.md)). `setProperty` and
+`removeProperty` change `properties` for the runs that start afterwards;
+each run reads a copy of them.
 
 Activity messages are the agent's structured content, like an A2UI
 surface, MCP App or progress step. `AgentEventMapper` adds or replaces one on
@@ -293,7 +296,14 @@ run's messages: they are for the app, not the agent. In Flutter,
 renders it with the `ActivityRenderer` registered for its type, or not at
 all.
 
-`A2uiActivityRenderer` is the `ActivityRenderer` for `a2ui-surface`. Each
+`CopilotA2ui` turns A2UI on: while mounted, it adds a context entry with
+the schema of one of its catalogs (`A2uiCatalogSchema`), which the
+runtime's A2UI middleware stamps on the surfaces it creates, and sets the
+`a2uiCatalogAvailable` forwarded prop, which turns the middleware on for
+every run ([ADR 0019](adr/0019-a2ui-catalog-advertising-and-protocol-baseline.md)).
+It renders its child below an `A2uiActivityRenderer` with the same
+catalogs. `A2uiActivityRenderer` is the `ActivityRenderer` for
+`a2ui-surface`. Each
 activity gets an `A2uiActivityView` with a `MessageProcessor` of its own
 (`A2uiActivitySurfaces`). It reads the activity's `a2ui_operations` as
 `A2uiOperations`, which drops the routing `surfaceId` some agents put on an

@@ -161,20 +161,29 @@ The widget keeps its state while snapshots and patches update the activity.
 
 ## Showing A2UI surfaces
 
-[A2UI](https://a2ui.org) surfaces arrive as `a2ui-surface` activities.
-`A2uiActivityRenderer` renders them with
-[`a2ui_flutter`](https://pub.dev/packages/a2ui_flutter) and its v0.9 and
-v1.0 basic catalogs, so a surface the agent streams shows up in the chat's
-`ActivityWidget`:
+[A2UI](https://a2ui.org) lets the agent build UI from a catalog of
+components the app can render. Put a `CopilotA2ui` below `CopilotKit`
+and above the chat. While it is mounted, it tells the runtime which
+catalog the app renders, so the runtime turns A2UI on and gives the agent
+its `render_a2ui` tool, and it renders the surfaces the agent creates,
+which arrive as `a2ui-surface` activities, in the chat's `ActivityWidget`:
 
 ```dart
-A2uiActivityRenderer(
+CopilotA2ui(
+  protocol: A2uiProtocol.v1_0,
   child: const ChatPage(),
 )
 ```
 
-To add your own components, build an `a2ui_flutter` `CatalogImplementation`
-and pass it with the basic catalogs. Create the list once, outside `build`.
+`protocol` is the A2UI version the agent generates surfaces in. Use
+`A2uiProtocol.v1_0` with CopilotKit runtime 1.91 or later, and
+`A2uiProtocol.v0_9` with earlier runtimes, which only generate v0.9.
+
+By default the surfaces render with the v0.9 and v1.0 basic catalogs of
+[`a2ui_flutter`](https://pub.dev/packages/a2ui_flutter). To add your own
+components, build an `a2ui_flutter` `CatalogImplementation` and pass it
+before the basic catalogs. The first catalog written for `protocol` is the
+one the agent is told about. Create the list once, outside `build`.
 `copilotkit_flutter` pins `a2ui_flutter` and `a2ui_core` to exact versions
 and doesn't re-export them, so declare the same versions in your
 `pubspec.yaml`:
@@ -182,11 +191,21 @@ and doesn't re-export them, so declare the same versions in your
 ```dart
 final catalogs = [appCatalog, ...A2uiActivityRenderer.basicCatalogs];
 
-A2uiActivityRenderer(
+CopilotA2ui(
+  protocol: A2uiProtocol.v1_0,
   catalogs: catalogs,
   child: const ChatPage(),
 )
 ```
+
+Every run carries the advertised catalog's schema. The basic catalog alone
+is about 31 KB in the request for v1.0 and 40 KB for v0.9, roughly 7,000 to
+9,000 tokens. Advertise only the components you use with
+`catalog.derive(catalogId: ..., components: [...])`.
+
+When the runtime turns A2UI on by itself, with its `a2ui` config,
+`A2uiActivityRenderer(catalogs: ..., child: ...)` renders the surfaces
+without advertising a catalog.
 
 Each activity renders the surfaces its own operations create. Updates to a
 surface from a later activity, loading and error states, and user actions

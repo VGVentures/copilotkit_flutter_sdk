@@ -5,7 +5,8 @@ library;
 
 export 'package:copilotkit/copilotkit.dart';
 
-export 'src/a2ui/a2ui.dart' show A2uiActivityRenderer;
+export 'src/a2ui/a2ui.dart'
+    show A2uiActivityRenderer, A2uiCatalogSchema, A2uiProtocol, CopilotA2ui;
 export 'src/activities/activities.dart';
 export 'src/agent/agent.dart';
 export 'src/chat/chat.dart';
