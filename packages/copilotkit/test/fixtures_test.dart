@@ -19,6 +19,9 @@ void main() {
       'activity_messages_snapshot',
       'a2ui_tool_result',
       'a2ui_v1_surface',
+      'a2ui_update_turn',
+      'a2ui_delete_surface',
+      'a2ui_history_snapshot',
     ];
 
     for (final name in names) {
@@ -84,6 +87,9 @@ void main() {
         'activity_messages_snapshot',
         'a2ui_tool_result',
         'a2ui_v1_surface',
+        'a2ui_update_turn',
+        'a2ui_delete_surface',
+        'a2ui_history_snapshot',
       ]) {
         final fixture = loadFixture(name);
 
