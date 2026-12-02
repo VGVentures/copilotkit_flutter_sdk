@@ -40,6 +40,9 @@ packages/copilotkit_flutter   Flutter, re-exports copilotkit
               starts its trajectory when `learning` is set
   activities  ActivityRenderer, ActivityWidget: render the agent's
               activity messages by activity type
+  a2ui        A2uiActivityRenderer: renders the A2UI surfaces of
+              `a2ui-surface` activities with `a2ui_flutter` and its
+              catalogs
   agent       CopilotAgentScope, AgentStateBuilder
   tools       CopilotTool, CopilotHumanInTheLoop, ToolRenderer,
               ToolCallWidget
@@ -167,6 +170,7 @@ barrel:
 | | `client` | Client | `run`, `transport`, `threads`, `memories`, `trajectory`, `messages`, `agent`, `tools`, `context` |
 | `copilotkit_flutter` | `client` | Presentation | the core |
 | | `activities` | Presentation | the core |
+| | `a2ui` | Presentation | `activities`, the core |
 | | `agent`, `tools`, `context` | Presentation | `client`, the core |
 | | `chat` | Presentation | `client`, the core |
 | | `learning` | Presentation | `client`, `agent`, `tools`, the core |
@@ -195,6 +199,15 @@ nothing re-exports a file under `copilotkit`'s `lib/src/`.
 `ClientTool.parameters` is an `ack` `ObjectSchema`. No package re-exports
 it, so every package or app that builds a schema declares `ack` in its
 `pubspec.yaml` and imports `package:ack/ack.dart` itself.
+
+`a2ui_flutter` and `a2ui_core` are the A2UI renderer
+([ADR 0018](adr/0018-a2ui-renderer.md)). Only the `a2ui` feature imports
+them, and its public signatures name their catalog types:
+`A2uiActivityRenderer.catalogs` is a list of `a2ui_flutter`
+`CatalogImplementation`s. Like `ack`, nothing re-exports them, so an app
+that builds its own catalog declares `a2ui_flutter` and `a2ui_core` (and
+`json_schema_builder` for component schemas) in its `pubspec.yaml`, at
+versions that resolve with the exact ones `copilotkit_flutter` pins.
 
 `ag_ui`, `json` and `phoenix` are implementation details of `copilotkit`.
 No other package imports them, and `copilotkit` exports none of them:
@@ -279,6 +292,16 @@ run's messages: they are for the app, not the agent. In Flutter,
 `ChatRowMapper` turns each into a `ChatActivityRow`, and `ActivityWidget`
 renders it with the `ActivityRenderer` registered for its type, or not at
 all.
+
+`A2uiActivityRenderer` is the `ActivityRenderer` for `a2ui-surface`. Each
+activity gets an `A2uiActivityView` with a `MessageProcessor` of its own
+(`A2uiActivitySurfaces`). It reads the activity's `a2ui_operations` as
+`A2uiOperations`, which drops the routing `surfaceId` some agents put on an
+envelope and renames the middleware's legacy basic catalog id, and applies
+only the envelopes a cumulative snapshot adds, so a surface keeps its state
+while the agent streams it. A surface lives in the activity that created
+it, for now; a thread-scoped registry replaces the per-activity processor
+in [#244](https://github.com/VGVentures/copilotkit_flutter_sdk/issues/244).
 
 An agent opened on an existing thread, or switched to one, gets its
 conversation back through `AgentRunner`'s `ThreadConnector`: it clears the

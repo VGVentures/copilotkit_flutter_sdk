@@ -17,6 +17,8 @@ void main() {
       'activity_snapshots',
       'activity_delta_merge',
       'activity_messages_snapshot',
+      'a2ui_tool_result',
+      'a2ui_v1_surface',
     ];
 
     for (final name in names) {
@@ -80,6 +82,8 @@ void main() {
         'activity_snapshots',
         'activity_delta_merge',
         'activity_messages_snapshot',
+        'a2ui_tool_result',
+        'a2ui_v1_surface',
       ]) {
         final fixture = loadFixture(name);
 

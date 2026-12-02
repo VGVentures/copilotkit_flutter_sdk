@@ -25,3 +25,7 @@ cpki
 unarchives
 unarchiving
 unarchived
+audioplayers
+csslib
+genai
+genui

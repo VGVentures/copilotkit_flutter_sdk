@@ -18,6 +18,8 @@ environment:
 resolution: workspace
 
 dependencies:
+  a2ui_core: 0.10.0
+  a2ui_flutter: 0.6.0
   ack: ^1.7.0
   bloc: ^9.2.1
   bloc_concurrency: ^0.3.0

@@ -159,6 +159,39 @@ switch (row) {
 
 The widget keeps its state while snapshots and patches update the activity.
 
+## Showing A2UI surfaces
+
+[A2UI](https://a2ui.org) surfaces arrive as `a2ui-surface` activities.
+`A2uiActivityRenderer` renders them with
+[`a2ui_flutter`](https://pub.dev/packages/a2ui_flutter) and its v0.9 and
+v1.0 basic catalogs, so a surface the agent streams shows up in the chat's
+`ActivityWidget`:
+
+```dart
+A2uiActivityRenderer(
+  child: const ChatPage(),
+)
+```
+
+To add your own components, build an `a2ui_flutter` `CatalogImplementation`
+and pass it with the basic catalogs. Create the list once, outside `build`.
+`copilotkit_flutter` pins `a2ui_flutter` and `a2ui_core` to exact versions
+and doesn't re-export them, so declare the same versions in your
+`pubspec.yaml`:
+
+```dart
+final catalogs = [appCatalog, ...A2uiActivityRenderer.basicCatalogs];
+
+A2uiActivityRenderer(
+  catalogs: catalogs,
+  child: const ChatPage(),
+)
+```
+
+Each activity renders the surfaces its own operations create. Updates to a
+surface from a later activity, loading and error states, and user actions
+are not handled yet.
+
 ## Learning from what the user does
 
 > [!WARNING]
