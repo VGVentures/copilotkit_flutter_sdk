@@ -1,16 +1,27 @@
-# Copilotkit
+# CopilotKit
 
-[![style: very good analysis][very_good_analysis_badge]][very_good_analysis_link]
-[![Powered by Mason](https://img.shields.io/endpoint?url=https%3A%2F%2Ftinyurl.com%2Fmason-badge)](https://github.com/felangel/mason)
+[![Very Good Ventures][logo_black]][very_good_ventures_link_light]
+[![Very Good Ventures][logo_white]][very_good_ventures_link_dark]
+
+Developed with 💙 by [Very Good Ventures][very_good_ventures_link] 🦄
+
+[![ci][ci_badge]][ci_link]
+[![coverage][coverage_badge]][ci_link]
+[![pub package][pub_badge]][pub_link]
 [![License: MIT][license_badge]][license_link]
+[![style: very good analysis][very_good_analysis_badge]][very_good_analysis_link]
 
-Pure Dart core of the CopilotKit SDK.
+---
+
+The pure Dart core of the [CopilotKit](https://copilotkit.ai) SDK. It
+connects to a Copilot Runtime over AG-UI to run agents, frontend tools,
+shared state and threads, with no Flutter dependency. For a Flutter app, use
+[`copilotkit_flutter`](https://pub.dev/packages/copilotkit_flutter), which
+re-exports this package.
 
 ## Installation 💻
 
-**❗ In order to start using Copilotkit you must have the [Dart SDK][dart_install_link] installed on your machine.**
-
-Install via `dart pub add`:
+Requires Dart 3.13 or later.
 
 ```sh
 dart pub add copilotkit
@@ -99,13 +110,39 @@ client.respondToToolCall(call.id, {'decision': 'approve'});
 ```
 
 The agent's `isRunning` stays `true` while a call waits, because the turn is
-still open (`runAgent` does nothing until it ends); use
+still open (`runAgent` does nothing and returns `false` until it ends); use
 `awaitingResponseIds` to tell the agent waits for the user. Stopping the agent
 answers the call as cancelled, so a stop always ends the turn. So does
 unregistering the tool while a call waits. Several calls can wait together
 and be answered in any order. An answer for an unknown, already answered or
 non-human-in-the-loop call is ignored. See
 [ADR 0009](https://github.com/VGVentures/copilotkit_flutter_sdk/blob/main/docs/adr/0009-human-in-the-loop-responses.md).
+
+## Trajectories
+
+> [!WARNING]
+> Experimental. Trajectories are in early access on CopilotKit Intelligence
+> and need the project to be enabled for them. Without that, the channel
+> join is refused with `entitlement_unavailable` and capture stops. The
+> batch and receipt format is taken from CopilotKit's docs and hasn't been
+> tested against a live project yet, so it may change.
+
+A trajectory records what the user does in the app, for Automatic Learning:
+Intelligence links it to the threads the user ran and learns from both.
+
+```dart
+await client.startTrajectory(); // completes with the id, or null
+client.emitTrajectoryEvent('deal.approved', {'dealId': 'd-1'});
+await client.stopTrajectory();
+```
+
+Events are batched and sent over the runtime's real-time service: every
+2 seconds, at 50 events, or before 64 KiB, with 16 KiB per event at most.
+Each thread an agent runs on while capturing is linked to the trajectory.
+Problems, such as a project without trajectories
+(`TRAJECTORIES_NOT_ENABLED`), go to `onError` as a `TrajectoryException`.
+A dropped connection reconnects; a refusal ends the capture. Names of
+`TrajectoryBuiltInEvent`s are kept for the SDK's own collectors.
 
 ## Web and CORS
 
@@ -157,46 +194,22 @@ createCopilotNodeListener({
 });
 ```
 
----
+## Contributing
 
-## Continuous Integration 🤖
+To run the tests and the checks CI runs, see [CONTRIBUTING.md][contributing_link].
 
-Copilotkit comes with a built-in [GitHub Actions workflow][github_actions_link] powered by [Very Good Workflows][very_good_workflows_link] but you can also add your preferred CI/CD solution.
-
-Out of the box, on each pull request and push, the CI `formats`, `lints`, and `tests` the code. This ensures the code remains consistent and behaves correctly as you add functionality or make changes. The project uses [Very Good Analysis][very_good_analysis_link] for a strict set of analysis options used by our team. Code coverage is enforced using the [Very Good Workflows][very_good_workflows_link].
-
----
-
-## Running Tests 🧪
-
-To run all unit tests:
-
-```sh
-dart pub global activate coverage 1.15.0
-dart test --coverage=coverage
-dart pub global run coverage:format_coverage --lcov --in=coverage --out=coverage/lcov.info
-```
-
-To view the generated coverage report you can use [lcov](https://github.com/linux-test-project/lcov).
-
-```sh
-# Generate Coverage Report
-genhtml coverage/lcov.info -o coverage/
-
-# Open Coverage Report
-open coverage/index.html
-```
-
-[dart_install_link]: https://dart.dev/get-dart
-[github_actions_link]: https://docs.github.com/en/actions/learn-github-actions
+[ci_badge]: https://github.com/VGVentures/copilotkit_flutter_sdk/actions/workflows/main.yaml/badge.svg
+[ci_link]: https://github.com/VGVentures/copilotkit_flutter_sdk/actions/workflows/main.yaml
+[contributing_link]: https://github.com/VGVentures/copilotkit_flutter_sdk/blob/main/CONTRIBUTING.md
+[coverage_badge]: https://raw.githubusercontent.com/VGVentures/copilotkit_flutter_sdk/main/coverage_badge.svg
 [license_badge]: https://img.shields.io/badge/license-MIT-blue.svg
 [license_link]: https://opensource.org/licenses/MIT
 [logo_black]: https://raw.githubusercontent.com/VGVentures/very_good_brand/main/styles/README/vgv_logo_black.png#gh-light-mode-only
 [logo_white]: https://raw.githubusercontent.com/VGVentures/very_good_brand/main/styles/README/vgv_logo_white.png#gh-dark-mode-only
-[mason_link]: https://github.com/felangel/mason
+[pub_badge]: https://img.shields.io/pub/v/copilotkit.svg
+[pub_link]: https://pub.dev/packages/copilotkit
 [very_good_analysis_badge]: https://img.shields.io/badge/style-very_good_analysis-B22C89.svg
 [very_good_analysis_link]: https://pub.dev/packages/very_good_analysis
 [very_good_ventures_link]: https://verygood.ventures
-[very_good_ventures_link_light]: https://verygood.ventures#gh-light-mode-only
 [very_good_ventures_link_dark]: https://verygood.ventures#gh-dark-mode-only
-[very_good_workflows_link]: https://github.com/VeryGoodOpenSource/very_good_workflows
+[very_good_ventures_link_light]: https://verygood.ventures#gh-light-mode-only

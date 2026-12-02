@@ -1,0 +1,29 @@
+name: license_check
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  pull_request:
+    paths:
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - "packages/*/pubspec.yaml"
+      - ".github/workflows/license_check.yaml"
+  push:
+    branches:
+      - main
+    paths:
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - "packages/*/pubspec.yaml"
+      - ".github/workflows/license_check.yaml"
+
+jobs:
+  # The packages resolve as one pub workspace, so the only pubspec.lock is at
+  # the root: the check covers both packages' dependencies from there.
+  license_check:
+    uses: VeryGoodOpenSource/very_good_workflows/.github/workflows/license_check.yml@v2
+    with:
+      flutter_version_file: .fvmrc

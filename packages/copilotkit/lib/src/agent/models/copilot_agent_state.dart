@@ -45,10 +45,10 @@ class const CopilotAgentState({
   ///
   /// It stays `true` while a [HumanInTheLoopTool] call waits for the user,
   /// because the turn is still open: [CopilotKitClient.runAgent] does nothing
-  /// for the agent until it ends, and the chat bloc ignores sent messages
-  /// while it is `true`. Use [awaitingResponseIds] to tell an agent that
-  /// waits for the user from one that is streaming, for example to pause the
-  /// app's own automatic runs.
+  /// for the agent and returns `false` until it ends, and the chat bloc
+  /// ignores sent messages while it is `true`. Use [awaitingResponseIds] to
+  /// tell an agent that waits for the user from one that is streaming, for
+  /// example to pause the app's own automatic runs.
   final bool isRunning = false,
 
   /// Tool calls made by the agent, in call order.
@@ -106,6 +106,22 @@ class const CopilotAgentState({
   @internal
   CopilotAgentState messageAdded(Message message) =>
       copyWith(messages: [...messages, message]);
+
+  /// The [messages] followed by those of [incoming] that have an id and
+  /// that no message of the conversation has.
+  ///
+  /// A message without an id is skipped: it would get a new id every time,
+  /// and so would be added again.
+  @internal
+  List<Message> messagesWithMissing(Iterable<ag_ui.Message> incoming) {
+    final known = {for (final message in messages) message.id};
+    return [
+      ...messages,
+      for (final message in incoming)
+        if (message.id case final id? when known.add(id))
+          Message.fromAgUi(message),
+    ];
+  }
 
   /// Returns this state with [messages] as its conversation, and its
   /// [toolCalls] rebuilt from them, so calls that only exist in [messages]

@@ -6,12 +6,23 @@
   "bump-minor-pre-major": true,
   "bump-patch-for-minor-pre-major": true,
   "bootstrap-sha": "fce93269e960c0d5dee8289f426dc57946c0e451",
+  "changelog-sections": [
+    { "type": "feat", "section": "Features" },
+    { "type": "fix", "section": "Bug Fixes" },
+    { "type": "perf", "section": "Performance Improvements" },
+    { "type": "revert", "section": "Reverts" },
+    { "type": "refactor", "section": "Refactors", "hidden": true },
+    { "type": "docs", "section": "Docs", "hidden": true },
+    { "type": "chore", "section": "Miscellaneous Chores", "hidden": true },
+    { "type": "test", "section": "Tests", "hidden": true },
+    { "type": "build", "section": "Build System", "hidden": true },
+    { "type": "ci", "section": "Continuous Integration", "hidden": true }
+  ],
+  "pull-request-header": ":rotating_light: There are changes ready for release :rocket:\n\nℹ Merge this PR once the team confirms the release is ready.\n",
+  "extra-label": "no-auto-update",
   "pull-request-title-pattern": "chore(${component}): release ${version}",
   "component-no-space": true,
   "packages": {
-    "packages/json_utils": {
-      "component": "json_utils"
-    },
     "packages/copilotkit": {
       "component": "copilotkit"
     },

@@ -4,10 +4,13 @@
   "description": "Local Copilot Runtime for the CopilotKit Flutter SDK example app.",
   "type": "module",
   "scripts": {
-    "start": "tsx server.ts"
+    "start": "tsx server.ts",
+    "test": "tsx --test config.test.ts document_agent.test.ts"
   },
   "dependencies": {
-    "@copilotkit/runtime": "^1.79.0"
+    "@ag-ui/core": "1.0.2",
+    "@copilotkit/runtime": "^1.79.0",
+    "ai": "6.0.306"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",

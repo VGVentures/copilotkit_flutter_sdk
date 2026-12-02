@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'package:ag_ui/ag_ui.dart';
 import 'package:copilotkit/src/agent/agent.dart';
 import 'package:copilotkit/src/context/context.dart';
+import 'package:copilotkit/src/json/json.dart';
 import 'package:copilotkit/src/tools/tools.dart';
-import 'package:json_utils/json_utils.dart';
 import 'package:uuid/uuid.dart';
 
 /// Builds the input of a run from an agent and what the app registered.

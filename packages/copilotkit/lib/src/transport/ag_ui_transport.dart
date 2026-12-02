@@ -4,7 +4,10 @@ import 'dart:developer' as developer;
 
 import 'package:ag_ui/ag_ui.dart';
 import 'package:copilotkit/src/transport/agent_transport.dart';
+import 'package:copilotkit/src/transport/models/runtime_info.dart';
 import 'package:copilotkit/src/transport/models/stop_request.dart';
+import 'package:copilotkit/src/transport/runtime_info_client.dart';
+import 'package:copilotkit/src/transport/simple_input_mapper.dart';
 import 'package:http/http.dart' as http;
 
 /// [AgentTransport] over a Copilot Runtime v2 using `ag_ui`'s SSE client.
@@ -20,6 +23,7 @@ class AgUiTransport({
   http.Client Function()? httpClientFactory,
   Duration stopTimeout = const Duration(seconds: 10),
   void Function(Object error, StackTrace stackTrace)? onSkippedEvent,
+  SimpleInputMapper simpleInput = const SimpleInputMapper(),
 }) implements AgentTransport {
   /// Creates a transport for the runtime at [runtimeUrl].
   ///
@@ -41,8 +45,14 @@ class AgUiTransport({
   final http.Client Function() _httpClientFactory =
       httpClientFactory ?? http.Client.new;
   final Duration _stopTimeout = stopTimeout;
+  late final RuntimeInfoClient _info = RuntimeInfoClient(
+    baseUrl: _baseUrl,
+    httpClientFactory: _httpClientFactory,
+    timeout: _stopTimeout,
+  );
   final void Function(Object error, StackTrace stackTrace)? _onSkippedEvent =
       onSkippedEvent;
+  final SimpleInputMapper _simpleInput = simpleInput;
 
   /// Ends each run in flight, see [close].
   final Set<void Function()> _runEnds = {};
@@ -53,7 +63,25 @@ class AgUiTransport({
     required String agentId,
     required RunAgentInput input,
     Map<String, String> headers = const {},
-  }) {
+  }) => _stream('run', agentId, input, headers);
+
+  /// Posts [input] to the connect route. A runtime without history for the
+  /// thread answers `204 No Content`, which is an empty stream.
+  @override
+  Stream<BaseEvent> connect({
+    required String agentId,
+    required RunAgentInput input,
+    Map<String, String> headers = const {},
+  }) => _stream('connect', agentId, input, headers);
+
+  /// Streams the events of the route [route] of [agentId], which takes
+  /// [input] as a POST.
+  Stream<BaseEvent> _stream(
+    String route,
+    String agentId,
+    RunAgentInput input,
+    Map<String, String> headers,
+  ) {
     _ensureOpen();
     final httpClient = _httpClientFactory();
     final client = AgUiClient(
@@ -81,7 +109,7 @@ class AgUiTransport({
         if (_closed) return;
         subscription = client
             .runAgent(
-              'agent/${Uri.encodeComponent(agentId)}/run',
+              'agent/${Uri.encodeComponent(agentId)}/$route',
               _simpleInput(input),
             )
             .listen(
@@ -143,6 +171,17 @@ class AgUiTransport({
     }
   }
 
+  /// Reads the runtime's `GET /info`.
+  ///
+  /// Throws an [http.ClientException] when the runtime rejects the request,
+  /// doesn't answer within the stop timeout or doesn't answer with a JSON
+  /// object.
+  @override
+  Future<RuntimeInfo> info({Map<String, String> headers = const {}}) async {
+    _ensureOpen();
+    return await _info(headers: headers);
+  }
+
   /// Ends the runs in flight (their streams complete). The transport can't be
   /// used afterwards.
   @override
@@ -156,19 +195,6 @@ class AgUiTransport({
   void _ensureOpen() {
     if (_closed) throw StateError('AgUiTransport is closed.');
   }
-
-  /// Copies [input] into the [SimpleRunAgentInput] that `ag_ui`'s client
-  /// sends to the runtime, field for field.
-  SimpleRunAgentInput _simpleInput(RunAgentInput input) => SimpleRunAgentInput(
-    threadId: input.threadId,
-    runId: input.runId,
-    parentRunId: input.parentRunId,
-    state: input.state,
-    messages: input.messages,
-    tools: input.tools,
-    context: input.context,
-    forwardedProps: input.forwardedProps,
-  );
 
   /// Logs an event skipped because it couldn't be decoded and reports it to
   /// `onSkippedEvent`, which must not break the run if it throws.

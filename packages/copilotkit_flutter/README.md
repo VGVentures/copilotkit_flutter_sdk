@@ -1,19 +1,29 @@
-# Copilotkit Flutter
+# CopilotKit Flutter
 
-[![style: very good analysis][very_good_analysis_badge]][very_good_analysis_link]
-[![Powered by Mason](https://img.shields.io/endpoint?url=https%3A%2F%2Ftinyurl.com%2Fmason-badge)](https://github.com/felangel/mason)
+[![Very Good Ventures][logo_black]][very_good_ventures_link_light]
+[![Very Good Ventures][logo_white]][very_good_ventures_link_dark]
+
+Developed with 💙 by [Very Good Ventures][very_good_ventures_link] 🦄
+
+[![ci][ci_badge]][ci_link]
+[![coverage][coverage_badge]][ci_link]
+[![pub package][pub_badge]][pub_link]
 [![License: MIT][license_badge]][license_link]
+[![style: very good analysis][very_good_analysis_badge]][very_good_analysis_link]
 
-Flutter widgets and blocs for the CopilotKit SDK.
+---
+
+Flutter widgets and blocs for the [CopilotKit](https://copilotkit.ai) SDK.
+Add agent chat, frontend tools, shared state and human-in-the-loop to a
+Flutter app. It re-exports
+[`copilotkit`](https://pub.dev/packages/copilotkit), the pure Dart core.
 
 ## Installation 💻
 
-**❗ In order to start using Copilotkit Flutter you must have the [Flutter SDK][flutter_install_link] installed on your machine.**
-
-Install via `flutter pub add`:
+Requires Flutter 3.47 or later.
 
 ```sh
-dart pub add copilotkit_flutter
+flutter pub add copilotkit_flutter
 ```
 
 ## Reading the agent below the client
@@ -91,51 +101,87 @@ registered one, and unmounting the widget while a call waits answers the call
 as cancelled. The agent's `isRunning` stays `true` while a call waits; read
 `CopilotAgentState.awaitingResponseIds` to know the agent waits for the user.
 
----
+## Showing a component
 
-## Continuous Integration 🤖
+`CopilotComponent` is the Flutter version of `useComponent`: it lets the
+agent show a widget in the chat, with nothing to run in the app. It registers
+a tool without a handler while it is mounted, and renders each call with the
+arguments decoded by `decode`, partial while they stream in. The tool's
+description starts with the same text as upstream's, so the agent knows the
+tool only displays something.
 
-Copilotkit Flutter comes with a built-in [GitHub Actions workflow][github_actions_link] powered by [Very Good Workflows][very_good_workflows_link] but you can also add your preferred CI/CD solution.
+```dart
+// A field, not built in `build`: a new schema on each rebuild would register
+// the tool again every time.
+static final _parameters = Ack.object({
+  'title': Ack.string(),
+  'bars': Ack.list(Ack.object({'label': Ack.string(), 'value': Ack.double()})),
+});
 
-Out of the box, on each pull request and push, the CI `formats`, `lints`, and `tests` the code. This ensures the code remains consistent and behaves correctly as you add functionality or make changes. The project uses [Very Good Analysis][very_good_analysis_link] for a strict set of analysis options used by our team. Code coverage is enforced using the [Very Good Workflows][very_good_workflows_link].
-
----
-
-## Running Tests 🧪
-
-For first time users, install the [very_good_cli][very_good_cli_link]:
-
-```sh
-dart pub global activate very_good_cli
+CopilotComponent<BarChartArgs>(
+  name: 'showBarChart',
+  description: 'Shows a horizontal bar chart of labelled values.',
+  parameters: _parameters,
+  decode: BarChartArgs.fromJson,
+  builder: (context, call, args) => BarChartCard(call: call, args: args),
+  child: const ChatPage(),
+)
 ```
 
-To run all unit tests:
+The call's result is `''`. The agent runs again after it, unless `followUp`
+is `false`.
 
-```sh
-very_good test --coverage
+## Learning from what the user does
+
+> [!WARNING]
+> Experimental. Learning captures a trajectory, which is in early access on
+> CopilotKit Intelligence and needs the project to be enabled for it.
+> Without that, capture stops after the refused join. See
+> [Trajectories](https://pub.dev/packages/copilotkit#trajectories).
+
+Set `learning` on `CopilotKit` to capture a trajectory for Automatic
+Learning while it is mounted, then say what to capture:
+
+```dart
+CopilotKit(
+  runtimeUrl: runtimeUrl,
+  learning: const CopilotLearning(),
+  child: MaterialApp(
+    navigatorObservers: [CopilotNavigatorObserver()],
+    home: const ChatPage(),
+  ),
+)
+
+// In a tool card: the tap is captured with the call's thread and tool.
+CopilotAction(
+  name: 'approve',
+  child: FilledButton(onPressed: approve, child: const Text('Approve')),
+)
 ```
 
-To view the generated coverage report you can use [lcov](https://github.com/linux-test-project/lcov).
+`CopilotNavigatorObserver` records `navigation` events from route names,
+and `CopilotAction` records a `click` for a tap on its child without taking
+the tap from it. Record outcomes with
+`CopilotKit.of(context).emitTrajectoryEvent('deal.approved', {...})`.
+Capture is opt-in and records no text the user types; ask for the user's
+consent first. Nothing is captured without `learning`.
 
-```sh
-# Generate Coverage Report
-genhtml coverage/lcov.info -o coverage/
+## Contributing
 
-# Open Coverage Report
-open coverage/index.html
-```
+To run the tests and the checks CI runs, see [CONTRIBUTING.md][contributing_link].
 
-[flutter_install_link]: https://docs.flutter.dev/get-started/install
-[github_actions_link]: https://docs.github.com/en/actions/learn-github-actions
+[ci_badge]: https://github.com/VGVentures/copilotkit_flutter_sdk/actions/workflows/main.yaml/badge.svg
+[ci_link]: https://github.com/VGVentures/copilotkit_flutter_sdk/actions/workflows/main.yaml
+[contributing_link]: https://github.com/VGVentures/copilotkit_flutter_sdk/blob/main/CONTRIBUTING.md
+[coverage_badge]: https://raw.githubusercontent.com/VGVentures/copilotkit_flutter_sdk/main/coverage_badge.svg
 [license_badge]: https://img.shields.io/badge/license-MIT-blue.svg
 [license_link]: https://opensource.org/licenses/MIT
 [logo_black]: https://raw.githubusercontent.com/VGVentures/very_good_brand/main/styles/README/vgv_logo_black.png#gh-light-mode-only
 [logo_white]: https://raw.githubusercontent.com/VGVentures/very_good_brand/main/styles/README/vgv_logo_white.png#gh-dark-mode-only
-[mason_link]: https://github.com/felangel/mason
+[pub_badge]: https://img.shields.io/pub/v/copilotkit_flutter.svg
+[pub_link]: https://pub.dev/packages/copilotkit_flutter
 [very_good_analysis_badge]: https://img.shields.io/badge/style-very_good_analysis-B22C89.svg
 [very_good_analysis_link]: https://pub.dev/packages/very_good_analysis
-[very_good_cli_link]: https://pub.dev/packages/very_good_cli
 [very_good_ventures_link]: https://verygood.ventures
-[very_good_ventures_link_light]: https://verygood.ventures#gh-light-mode-only
 [very_good_ventures_link_dark]: https://verygood.ventures#gh-dark-mode-only
-[very_good_workflows_link]: https://github.com/VeryGoodOpenSource/very_good_workflows
+[very_good_ventures_link_light]: https://verygood.ventures#gh-light-mode-only

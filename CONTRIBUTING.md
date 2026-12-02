@@ -31,8 +31,9 @@ The docs live in this repository, next to the code they describe:
 - `README.md` gets you from a fresh clone to the demo app.
 - Each package's `README.md` shows how to use that package.
 - Doc comments in `lib/` are the API reference.
-- `docs/ARCHITECTURE.md` describes how the SDK is built, and `docs/adr/`
-  records architecture decisions.
+- `docs/ARCHITECTURE.md` describes how the SDK is built,
+  `docs/CONVENTIONS.md` holds the rules for code, tests and doc comments, and
+  `docs/adr/` records architecture decisions.
 
 A docs change goes through the same pull request process as a code change.
 
@@ -82,11 +83,13 @@ git checkout -b <type>/<short-description>
 
 ### Step 4: Make your changes
 
-Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) before you change code.
-It describes the packages and their layers, the layout of each package, and
-the conventions for code, tests and doc comments. They apply to every change,
-whether an agent or a person writes it. If you use a coding agent, it reads
-[`AGENTS.md`](AGENTS.md), which points it to the same document.
+Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and
+[`docs/CONVENTIONS.md`](docs/CONVENTIONS.md) before you change code. The
+first describes the packages and their layers, the layout of each package,
+and how data flows through them. The second holds the conventions for code,
+tests and doc comments. They apply to every change, whether an agent or a
+person writes it. If you use a coding agent, it reads
+[`AGENTS.md`](AGENTS.md), which points it to the same documents.
 
 ### Step 5: Run the checks
 
@@ -131,7 +134,6 @@ Run them from the repository root before you push:
    reports `Found 0 warnings and 0 errors`:
 
    ```sh
-   fvm dart doc --validate-links -o "$(mktemp -d)" packages/json_utils
    fvm dart doc --validate-links -o "$(mktemp -d)" packages/copilotkit
    fvm dart doc --validate-links -o "$(mktemp -d)" packages/copilotkit_flutter
    ```
@@ -146,7 +148,6 @@ Run them from the repository root before you push:
    also changes `copilotkit_flutter/api.txt`:
 
    ```sh
-   fvm dart run api_summary --write -p packages/json_utils
    fvm dart run api_summary --write -p packages/copilotkit
    fvm dart run api_summary --write -p packages/copilotkit_flutter
    ```
@@ -160,6 +161,17 @@ running runtime. Add `--via-client true` to send the same request through
 ```sh
 cd packages/copilotkit
 fvm dart run tool/round_trip.dart --url http://localhost:8200/api/copilotkit
+```
+
+To check the replay, the thread routes and a reconnect against a running
+runtime, run the live tests. They are skipped unless
+`COPILOTKIT_LIVE_RUNTIME_URL` is set, and every run adds a thread, so point
+them at a runtime without a Learning container:
+
+```sh
+cd packages/copilotkit
+COPILOTKIT_LIVE_RUNTIME_URL=http://localhost:8200/api/copilotkit \
+  fvm dart run test/live_test.dart
 ```
 
 ### Step 6: Commit your changes
@@ -212,8 +224,8 @@ fix(copilotkit): keep the partial reply when a run is stopped
 ```
 
 The scope is the package the change is in: `copilotkit`,
-`copilotkit_flutter`, `json_utils` or `example`. Leave it out when a change
-spans the repository.
+`copilotkit_flutter` or `example`.
+Leave it out when a change spans the repository.
 
 ### Types
 
@@ -242,22 +254,25 @@ Put the same `!` in the pull request title.
 
 ## Releases
 
-Each package (`json_utils`, `copilotkit` and `copilotkit_flutter`) has its
-own version, changelog and tags.
+Each package (`copilotkit` and `copilotkit_flutter`) has its own version,
+changelog and tags.
 [release-please](https://github.com/googleapis/release-please) reads the
 Conventional Commits merged to `main` and keeps one release pull request
 open per package that has releasable changes. Nobody edits versions or
-changelogs by hand.
+changelogs by hand. The one exception is the `0.1.0` entry of each
+changelog, written by hand for the first release and tagged by hand, so
+release-please starts from those tags.
 
 - **A release pull request** bumps the package's version in its
   `pubspec.yaml` and adds the new entries to its `CHANGELOG.md`. It
   updates itself as more commits land on `main`.
 - **Merging it is the approval.** A maintainer reviews the version and the
   changelog and merges it. release-please then tags the merge commit as
-  `<package>-v<version>`, for example `json_utils-v0.1.1`, and creates a
+  `<package>-v<version>`, for example `copilotkit-v0.1.1`, and creates a
   GitHub release. release-please never merges its own pull requests.
-- **Publishing is off.** The packages are `publish_to: none`, and nothing
-  is published to pub.dev yet.
+- **Publishing is not wired up yet.** The packages are `publish_to: none`,
+  and nothing is published to pub.dev. The first release is uploaded by
+  hand. After it, a tag will publish its package (#241).
 
 ### Versions
 
@@ -273,11 +288,11 @@ While a package is at 0.x, a minor release may break its API:
 A commit belongs to each package whose folder it changes, so give it the
 scope of that package.
 
-`copilotkit` depends on `json_utils: ^0.1.0`, and `copilotkit_flutter` on
-`copilotkit: ^0.1.0`. A patch release keeps those constraints valid. After
-a breaking release, for example `json_utils` 0.2.0, `pub get` fails in CI
-on the release pull request. Raise the dependent's constraint
-(`json_utils: ^0.2.0` in `copilotkit`) in a commit on that pull request.
+`copilotkit_flutter` depends on `copilotkit: ^0.1.0`. A patch release keeps
+that constraint valid. After a breaking release, for example `copilotkit`
+0.2.0, `pub get` fails in CI on the release pull request. Raise the
+dependent's constraint (`copilotkit: ^0.2.0` in `copilotkit_flutter`) in a
+commit on that pull request.
 Give the commit the dependent's scope so it queues a release of the
 dependent too.
 

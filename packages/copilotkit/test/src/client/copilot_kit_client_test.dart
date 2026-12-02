@@ -1,8 +1,11 @@
+// cspell:ignore realtime
 import 'dart:async';
 
 import 'package:ack/ack.dart';
 import 'package:ag_ui/ag_ui.dart' as ag_ui;
 import 'package:copilotkit/copilotkit.dart';
+import 'package:copilotkit/src/trajectory/trajectory.dart';
+import 'package:copilotkit/src/transport/models/runtime_info.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
 import 'package:uuid/uuid.dart';
@@ -12,8 +15,15 @@ import '../../helpers/messages.dart';
 import '../../helpers/mock_agent_transport.dart';
 import '../../helpers/tool_runs.dart';
 
+class _MockThreadsClient extends Mock implements ThreadsClient;
+
+class _MockTrajectorySession extends Mock implements TrajectorySession;
+
 void main() {
-  setUpAll(MockAgentTransport.registerFallbacks);
+  setUpAll(() {
+    MockAgentTransport.registerFallbacks();
+    registerFallbackValue(Uri());
+  });
 
   group(CopilotKitClient, () {
     final runtimeUrl = Uri.parse('http://runtime.test/api/copilotkit');
@@ -24,6 +34,7 @@ void main() {
     setUp(() {
       transport = MockAgentTransport();
       when(() => transport.close()).thenAnswer((_) async {});
+      transport.stubConnect(() => const Stream.empty());
       errors = [];
       client = CopilotKitClient(
         runtimeUrl: runtimeUrl,
@@ -112,6 +123,29 @@ void main() {
         expect(agent.state.error, isNull);
       });
 
+      test('opens the agent on the given thread', () async {
+        final agent = client.agent('default', threadId: 'thread-9');
+        await pumpEventQueue();
+        stubRun(
+          Stream.fromIterable([
+            ag_ui.RunStartedEvent(threadId: 'thread-9', runId: 'r'),
+            const ag_ui.RunFinishedEvent(threadId: 'thread-9', runId: 'r'),
+          ]),
+        );
+
+        await client.runAgent('default');
+
+        expect(agent.state.threadId, 'thread-9');
+        expect(sentInput().threadId, 'thread-9');
+      });
+
+      test('ignores the thread for an agent that is already open', () {
+        final agent = client.agent('default', threadId: 'thread-1');
+
+        expect(client.agent('default', threadId: 'thread-2'), same(agent));
+        expect(agent.state.threadId, 'thread-1');
+      });
+
       test('gives each agent its own thread', () {
         final a = client.agent('a').state.threadId;
         final b = client.agent('b').state.threadId;
@@ -185,10 +219,27 @@ void main() {
         final agent = client.agent('default');
         stubRun(Stream.error(failure));
 
-        await client.runAgent('default');
+        expect(await client.runAgent('default'), isTrue);
 
         expect(errors.single.$1, same(failure));
         expect(agent.state.error, same(failure));
+      });
+
+      test('returns false for a second call during a turn', () async {
+        final agent = client.agent('default');
+        final events = StreamController<ag_ui.BaseEvent>();
+        stubRun(events.stream);
+        final first = client.runAgent('default');
+        await pumpEventQueue();
+
+        expect(await client.runAgent('default', message: message), isFalse);
+        expect(agent.state.messages, isEmpty);
+
+        events.add(
+          ag_ui.RunFinishedEvent(threadId: agent.state.threadId, runId: 'r'),
+        );
+        await events.close();
+        expect(await first, isTrue);
       });
 
       test(
@@ -206,6 +257,156 @@ void main() {
           expect(agent.state.error, isA<Exception>());
         },
       );
+    });
+
+    group('switchAgentThread', () {
+      test('moves the agent to the thread and stops its run', () async {
+        final agent = client.agent('default', threadId: 'thread-1');
+        await pumpEventQueue();
+        final events = StreamController<ag_ui.BaseEvent>();
+        stubRun(events.stream);
+        transport.stubStop();
+        final run = client.runAgent(
+          'default',
+          message: const UserMessage(id: 'u1', content: 'Hi'),
+        );
+        events.add(ag_ui.RunStartedEvent(threadId: 'thread-1', runId: 'r'));
+        await pumpEventQueue();
+
+        await client.switchAgentThread('default', 'thread-2');
+        await run;
+        await pumpEventQueue();
+
+        expect(
+          agent.state,
+          const CopilotAgentState(agentId: 'default', threadId: 'thread-2'),
+        );
+        verify(
+          () => transport.stop(
+            agentId: 'default',
+            threadId: 'thread-1',
+            runId: any(named: 'runId'),
+            headers: any(named: 'headers'),
+          ),
+        ).called(1);
+      });
+
+      test('opens an agent that was never opened on the thread', () async {
+        await client.switchAgentThread('default', 'thread-2');
+
+        expect(client.agent('default').state.threadId, 'thread-2');
+        transport.verifyNoStop();
+      });
+
+      test('sends the new thread with the next run', () async {
+        client.agent('default', threadId: 'thread-1');
+        await pumpEventQueue();
+        await client.switchAgentThread('default', 'thread-2');
+        await pumpEventQueue();
+        stubRun(
+          Stream.fromIterable([
+            ag_ui.RunStartedEvent(threadId: 'thread-2', runId: 'r'),
+            const ag_ui.RunFinishedEvent(threadId: 'thread-2', runId: 'r'),
+          ]),
+        );
+
+        await client.runAgent('default');
+
+        expect(sentInput().threadId, 'thread-2');
+      });
+    });
+
+    group('connectAgent', () {
+      final replay = [
+        ag_ui.RunStartedEvent(
+          threadId: 'thread-1',
+          runId: 'r1',
+          input: ag_ui.RunAgentInput(
+            threadId: 'thread-1',
+            runId: 'r1',
+            messages: [ag_ui.UserMessage(id: 'u1', content: 'Hi')],
+            tools: const [],
+            context: const [],
+          ),
+        ),
+        const ag_ui.TextMessageStartEvent(messageId: 'a1'),
+        const ag_ui.TextMessageContentEvent(messageId: 'a1', delta: 'Hello'),
+        const ag_ui.TextMessageEndEvent(messageId: 'a1'),
+        const ag_ui.RunFinishedEvent(threadId: 'thread-1', runId: 'r1'),
+      ];
+
+      test('restores the conversation of the thread', () async {
+        final agent = client.agent('default', threadId: 'thread-1');
+        await pumpEventQueue();
+        transport.stubConnect(() => Stream.fromIterable(replay));
+
+        await client.connectAgent('default');
+
+        expect(agent.state.messages.map((m) => m.text), ['Hi', 'Hello']);
+        expect(agent.state.isRunning, isFalse);
+        expect(agent.state.error, isNull);
+        final input = transport.connectedInputs().last;
+        expect(input.threadId, 'thread-1');
+        expect(input.messages, isEmpty);
+      });
+
+      test('opens an agent that is not open', () async {
+        transport.stubConnect(() => Stream.fromIterable(replay));
+
+        await client.connectAgent('default');
+
+        expect(client.agents.keys, ['default']);
+        transport.connectedInputs();
+      });
+
+      test('restores an agent opened on a given thread', () async {
+        transport.stubConnect(() => Stream.fromIterable(replay));
+
+        final agent = client.agent('default', threadId: 'thread-1');
+        await pumpEventQueue();
+
+        expect(agent.state.messages.map((m) => m.text), ['Hi', 'Hello']);
+      });
+
+      test('does not connect an agent opened without a thread', () async {
+        client.agent('default');
+        await pumpEventQueue();
+
+        transport.verifyNoConnect();
+      });
+
+      test('restores the agent after a thread switch', () async {
+        final agent = client.agent('default', threadId: 'thread-1');
+        await pumpEventQueue();
+        transport.stubConnect(() => Stream.fromIterable(replay));
+
+        await client.switchAgentThread('default', 'thread-2');
+        await pumpEventQueue();
+
+        expect(agent.state.threadId, 'thread-2');
+        expect(agent.state.messages.map((m) => m.text), ['Hi', 'Hello']);
+        expect(transport.connectedInputs().last.threadId, 'thread-2');
+      });
+
+      test('reports a failed connection and leaves the agent usable', () async {
+        final agent = client.agent('default');
+        final failure = StateError('runtime down');
+        transport.stubConnect(() => Stream.error(failure));
+
+        await client.connectAgent('default');
+
+        expect(errors.map((e) => e.$1), [same(failure)]);
+        expect(agent.state.error, same(failure));
+        expect(agent.state.isRunning, isFalse);
+        stubRun(
+          Stream.fromIterable([
+            ag_ui.RunStartedEvent(threadId: 'thread-1', runId: 'r'),
+            const ag_ui.RunFinishedEvent(threadId: 'thread-1', runId: 'r'),
+          ]),
+        );
+        await client.runAgent('default');
+        expect(agent.state.error, isNull);
+      });
     });
 
     group('stopAgent', () {
@@ -239,6 +440,270 @@ void main() {
 
         expect(client.agents, isEmpty);
         transport.verifyNoStop();
+      });
+    });
+
+    group('threadEndpoints', () {
+      test('reports the routes the runtime says it has', () async {
+        when(() => transport.info(headers: any(named: 'headers'))).thenAnswer(
+          (_) async => RuntimeInfo.fromJson(const {
+            'mode': 'intelligence',
+            'threadEndpoints': {'list': true, 'mutations': true},
+          }),
+        );
+
+        final endpoints = await client.threadEndpoints();
+
+        expect(endpoints, const ThreadEndpoints(list: true, mutations: true));
+        verify(() => transport.info(headers: {'Authorization': 'Bearer token'}))
+            .called(1);
+      });
+
+      test(
+        'keeps the routes it last reported when it cannot be asked',
+        () async {
+          var calls = 0;
+          when(() => transport.info(headers: any(named: 'headers')))
+              .thenAnswer((_) async {
+                if (calls++ == 0) {
+                  return RuntimeInfo.fromJson(const {
+                    'mode': 'intelligence',
+                    'threadEndpoints': {'list': true, 'mutations': true},
+                  });
+                }
+                throw StateError('offline');
+              });
+
+          await client.threadEndpoints();
+          final endpoints = await client.threadEndpoints();
+
+          expect(endpoints, const ThreadEndpoints(list: true, mutations: true));
+          expect(errors.single.$1, isA<StateError>());
+        },
+      );
+
+      test('reports no route when the runtime cannot be asked', () async {
+        when(() => transport.info(headers: any(named: 'headers')))
+            .thenThrow(StateError('offline'));
+
+        final endpoints = await client.threadEndpoints();
+
+        expect(endpoints, const ThreadEndpoints());
+        expect(errors.single.$1, isA<StateError>());
+      });
+
+      test('sends no headers when the client has no builder', () async {
+        client = CopilotKitClient(runtimeUrl: runtimeUrl, transport: transport);
+        when(() => transport.info(headers: any(named: 'headers')))
+            .thenAnswer((_) async => RuntimeInfo.fromJson(const {}));
+
+        await client.threadEndpoints();
+
+        verify(() => transport.info()).called(1);
+      });
+    });
+
+    group('trajectory', () {
+      late _MockTrajectorySession trajectory;
+
+      setUp(() {
+        trajectory = _MockTrajectorySession();
+        when(() => trajectory.start(trajectoryId: any(named: 'trajectoryId')))
+            .thenAnswer((_) async => 't1');
+        when(trajectory.stop).thenAnswer((_) async {});
+        when(() => trajectory.trajectoryId).thenReturn('t1');
+        client = CopilotKitClient(
+          runtimeUrl: runtimeUrl,
+          transport: transport,
+          trajectory: trajectory,
+        );
+      });
+
+      test('starts, emits, records and stops through the session', () async {
+        expect(await client.startTrajectory(trajectoryId: 't1'), 't1');
+        expect(client.trajectoryId, 't1');
+        client
+          ..emitTrajectoryEvent('deal.approved', const {'id': 1})
+          ..recordTrajectoryEvent(TrajectoryBuiltInEvent.navigation, const {
+            'to': '/a',
+          });
+        await client.stopTrajectory();
+
+        verify(() => trajectory.start(trajectoryId: 't1')).called(1);
+        verify(() => trajectory.emit('deal.approved', const {'id': 1}))
+            .called(1);
+        verify(
+          () => trajectory.record(TrajectoryBuiltInEvent.navigation, const {
+            'to': '/a',
+          }),
+        ).called(1);
+        verify(trajectory.stop).called(1);
+      });
+
+      test('links the thread of each run', () async {
+        stubRun(const Stream.empty());
+        final agent = client.agent('default');
+
+        await client.runAgent('default');
+
+        verify(() => trajectory.linkThread(agent.state.threadId)).called(1);
+      });
+
+      test('stops the capture on close', () async {
+        await client.close();
+
+        verify(trajectory.stop).called(1);
+      });
+
+      test('creates no capture for a client that never captures', () async {
+        client = CopilotKitClient(runtimeUrl: runtimeUrl, transport: transport);
+        stubRun(const Stream.empty());
+
+        await client.runAgent('default');
+
+        expect(client.trajectoryId, isNull);
+        await client.close();
+      });
+
+      test('reports a failed capture to onError by default', () async {
+        client = CopilotKitClient(
+          runtimeUrl: Uri.parse('http://127.0.0.1:1/api/copilotkit'),
+          onError: (error, stackTrace) => errors.add((error, stackTrace)),
+          transport: transport,
+        );
+
+        expect(await client.startTrajectory(trajectoryId: 't1'), isNull);
+
+        expect(
+          errors.single.$1,
+          isA<TrajectoryException>().having(
+            (e) => e.code,
+            'code',
+            'CONNECTION_FAILED',
+          ),
+        );
+      });
+    });
+
+    group('watchThreads', () {
+      void stubInfo(Map<String, Object?> json) =>
+          when(() => transport.info(headers: any(named: 'headers')))
+              .thenAnswer((_) async => RuntimeInfo.fromJson(json));
+
+      test('follows the channel on the runtime real-time socket', () async {
+        stubInfo(const {
+          'mode': 'intelligence',
+          'intelligence': {'wsUrl': 'wss://realtime.test/client'},
+        });
+        final threads = _MockThreadsClient();
+        final event = ThreadMetadataEvent(
+          operation: ThreadMetadataOperation.deleted,
+          threadId: 't1',
+          occurredAt: DateTime.utc(2026, 11, 25),
+        );
+        when(
+          () => threads.watch(
+            socketUrl: any(named: 'socketUrl'),
+            joinCode: any(named: 'joinCode'),
+          ),
+        ).thenAnswer((_) => Stream.value(event));
+        client = CopilotKitClient(
+          runtimeUrl: runtimeUrl,
+          headers: () async => {'Authorization': 'Bearer token'},
+          transport: transport,
+          threads: threads,
+        );
+
+        expect(await client.watchThreads('code-1').toList(), [event]);
+        verify(() => transport.info(headers: {'Authorization': 'Bearer token'}))
+            .called(1);
+        verify(
+          () => threads.watch(
+            socketUrl: Uri.parse('wss://realtime.test/client'),
+            joinCode: 'code-1',
+          ),
+        ).called(1);
+        expect(client.threads, same(threads));
+      });
+
+      test('fails when the runtime has no real-time service', () async {
+        for (final info in [
+          const {'mode': 'sse'},
+          const {'mode': 'intelligence', 'intelligence': <String, Object?>{}},
+        ]) {
+          stubInfo(info);
+
+          await expectLater(
+            client.watchThreads('code-1'),
+            emitsError(
+              isA<ThreadsException>().having(
+                (e) => e.code,
+                'code',
+                ThreadsErrorCode.realtimeUnavailable,
+              ),
+            ),
+          );
+        }
+      });
+    });
+
+    group('threads', () {
+      test('is one client for the runtime, created on first use', () {
+        expect(client.threads, same(client.threads));
+      });
+
+      test('is closed with the client', () async {
+        final threads = client.threads;
+
+        await client.close();
+
+        // A closed client sends nothing more.
+        await expectLater(
+          threads.list(agentId: 'default'),
+          throwsA(isA<ThreadsException>()),
+        );
+      });
+    });
+
+    group('memories', () {
+      test('is one client for the runtime, created on first use', () {
+        expect(client.memories, isA<MemoriesClient>());
+        expect(client.memories, same(client.memories));
+      });
+
+      test('is closed with the client', () async {
+        final memories = client.memories;
+
+        await client.close();
+
+        // A closed client sends nothing more.
+        await expectLater(memories.list(), throwsA(isA<MemoryException>()));
+      });
+
+      test('cannot be read once the client is closed', () async {
+        await client.close();
+
+        expect(() => client.memories, throwsStateError);
+      });
+    });
+
+    group('threads after close', () {
+      test('cannot be read once the client is closed', () async {
+        await client.close();
+
+        expect(() => client.threads, throwsStateError);
+      });
+
+      test('closes the threads client even when the transport fails', () async {
+        final threads = client.threads;
+        when(() => transport.close()).thenThrow(StateError('boom'));
+
+        await expectLater(client.close(), throwsStateError);
+
+        await expectLater(
+          threads.list(agentId: 'default'),
+          throwsA(isA<ThreadsException>()),
+        );
       });
     });
 
