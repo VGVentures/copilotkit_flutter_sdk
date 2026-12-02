@@ -48,6 +48,9 @@ class const RunStreamer({
 
   /// Streams one run of the agent of [turn] and returns how it ended.
   ///
+  /// The first run of the turn also sends the turn's forwarded props, merged
+  /// over the client's (see [Turn.takeForwardedProps]).
+  ///
   /// While the run streams, the turn holds it so a stop can cancel it; it
   /// is cleared once the run ends. Never throws: a failure is recorded on
   /// the agent and goes to the error handler.
@@ -62,6 +65,7 @@ class const RunStreamer({
         tools: _tools.tools.values,
         context: _context.entries,
         properties: _properties,
+        forwardedProps: turn.takeForwardedProps(),
       );
       headers = await _headers?.call() ?? const {};
       // Stopped or closed while the headers were being built.

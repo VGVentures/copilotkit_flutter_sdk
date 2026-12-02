@@ -77,6 +77,21 @@ void main() {
       expect(input.forwardedProps, {'userId': '42'});
     });
 
+    test('sends the turn props, merged over the properties, once', () async {
+      useHarness(RunnerHarness(properties: const {'userId': '42', 'a': 1}));
+      turn = Turn(agent, forwardedProps: const {'a': 2, 'action': 'refresh'});
+      runs.addAll([const Stream.empty(), const Stream.empty()]);
+
+      await stream();
+      await stream();
+
+      final props = transport.sentInputs().map((i) => i.forwardedProps);
+      expect(props, [
+        {'userId': '42', 'a': 2, 'action': 'refresh'},
+        {'userId': '42', 'a': 1},
+      ]);
+    });
+
     test('sends the state and messages the agent has when it starts', () async {
       runs.add(const Stream.empty());
 

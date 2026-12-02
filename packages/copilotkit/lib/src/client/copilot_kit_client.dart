@@ -300,12 +300,22 @@ class CopilotKitClient({
   /// Completes with `false` at once when nothing ran because the agent is
   /// already running; [message] was not appended then, so the caller still
   /// owns it.
-  Future<bool> runAgent(String agentId, {Message? message}) {
+  ///
+  /// [forwardedProps] are sent with the first run of this turn only, merged
+  /// over the client's `properties` key by key, the run's value winning.
+  /// The runs that follow tool calls in the same turn, and later turns, don't
+  /// send them, and a call that returns `false` discards them. Use them for
+  /// data that belongs to one run, like an action the user took.
+  Future<bool> runAgent(
+    String agentId, {
+    Message? message,
+    Map<String, Object?> forwardedProps = const {},
+  }) {
     final agent = this.agent(agentId);
     // A capture links each thread it sees run, once.
     // No session is created for a client that never captures.
     _trajectorySession?.linkThread(agent.state.threadId);
-    return _runner.run(agent, message: message);
+    return _runner.run(agent, message: message, forwardedProps: forwardedProps);
   }
 
   /// Starts capturing what the user does as the trajectory [trajectoryId], a

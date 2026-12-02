@@ -12,10 +12,27 @@ import 'package:copilotkit/src/tools/tools.dart';
 /// mutable: a documented exception to the immutability rule.
 class Turn(
   /// The agent the turn runs.
-  final CopilotAgent agent,
-) {
+  final CopilotAgent agent, {
+  Map<String, Object?> forwardedProps = const {},
+}) {
   /// Creates a turn of [agent].
+  ///
+  /// `forwardedProps` are sent with the first run of the turn only, on top
+  /// of the client's properties; see [takeForwardedProps].
   this;
+
+  Map<String, Object?> _forwardedProps = forwardedProps;
+
+  /// Returns the forwarded props of this turn's first run, and empty props
+  /// from then on.
+  ///
+  /// The run that streams first takes them, so the follow-up runs after tool
+  /// calls never send them again.
+  Map<String, Object?> takeForwardedProps() {
+    final props = _forwardedProps;
+    _forwardedProps = const {};
+    return props;
+  }
 
   /// Cancelled when the turn is stopped or the runner is closed.
   final CancellationSignal signal = CancellationSignal();
