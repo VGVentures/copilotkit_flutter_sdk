@@ -321,6 +321,21 @@ void main() {
         ]);
       });
 
+      test('a2ui_history_snapshot holds the activities a2ui_update_turn '
+          'streams', () {
+        final live = mapEvents(loadFixture('a2ui_update_turn').events);
+        final history = mapEvents(loadFixture('a2ui_history_snapshot').events);
+
+        expect(
+          history.state.messages.whereType<ActivityMessage>(),
+          live.state.messages.whereType<ActivityMessage>(),
+        );
+        expect(
+          live.state.messages.whereType<ActivityMessage>().map((m) => m.id),
+          ['a2ui-surface-call-1', 'a2ui-surface-cities-call-2'],
+        );
+      });
+
       test('activity_messages_snapshot keeps the activity typed', () {
         final result = mapEvents(
           loadFixture('activity_messages_snapshot').events,

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:a2ui_core/a2ui_core.dart';
 import 'package:collection/collection.dart';
 import 'package:copilotkit/copilotkit.dart';
@@ -31,6 +33,9 @@ class const A2uiOperations(
         if (operation is Map<String, Object?>) operation,
   ]).normalized;
 
+  /// The activity type of A2UI surfaces, `a2ui-surface`.
+  static const activityType = 'a2ui-surface';
+
   /// The key of the operations in an `a2ui-surface` activity's content.
   static const contentKey = 'a2ui_operations';
 
@@ -61,6 +66,61 @@ class const A2uiOperations(
     );
     return extendsPrevious ? envelopes.sublist(count) : null;
   }
+
+  /// The ids of the surfaces the envelopes target, in the order each first
+  /// appears, with `null` for envelopes that name no surface.
+  List<String?> get surfaceIds =>
+      List.unmodifiable(envelopes.map(_surfaceIdOf).toSet());
+
+  /// The envelopes that target the surface [surfaceId], in order, or those
+  /// that name no surface when it is `null`.
+  A2uiOperations forSurface(String? surfaceId) => A2uiOperations(
+    List.unmodifiable(
+      envelopes.where((envelope) => _surfaceIdOf(envelope) == surfaceId),
+    ),
+  );
+
+  /// Whether an envelope creates a surface.
+  bool get createsSurface => envelopes.any(_isCreateSurface);
+
+  /// The catalog id the first `createSurface` envelope names, or `null` when
+  /// there is none or it names no catalog.
+  String? get catalogId => switch (envelopes.firstWhereOrNull(
+    _isCreateSurface,
+  )?[_OperationKey.createSurface.name]) {
+    {'catalogId': final String id} => id,
+    _ => null,
+  };
+
+  /// A copy without the `createSurface` envelopes, to apply to a surface
+  /// that exists already.
+  A2uiOperations get withoutCreateSurface =>
+      A2uiOperations(List.unmodifiable(envelopes.whereNot(_isCreateSurface)));
+
+  /// The envelopes as JSON with every object's keys sorted, so equal
+  /// operations give the same string whatever their key order.
+  ///
+  /// The middleware repeats a surface's operations in every cumulative
+  /// snapshot, so a list already applied is recognized by this key.
+  String get canonicalJson => jsonEncode(_canonical(envelopes));
+
+  Object? _canonical(Object? value) => switch (value) {
+    final Map<String, Object?> map => {
+      for (final key in map.keys.sorted()) key: _canonical(map[key]),
+    },
+    final List<Object?> list => list.map(_canonical).toList(),
+    _ => value,
+  };
+
+  String? _surfaceIdOf(Map<String, Object?> envelope) {
+    for (final key in _OperationKey.values) {
+      if (envelope[key.name] case {'surfaceId': final String id}) return id;
+    }
+    return null;
+  }
+
+  bool _isCreateSurface(Map<String, Object?> envelope) =>
+      envelope.containsKey(_OperationKey.createSurface.name);
 
   Map<String, Object?> _normalizedEnvelope(Map<String, Object?> envelope) {
     final isOperation = _OperationKey.values.any(

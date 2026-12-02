@@ -207,9 +207,42 @@ When the runtime turns A2UI on by itself, with its `a2ui` config,
 `A2uiActivityRenderer(catalogs: ..., child: ...)` renders the surfaces
 without advertising a catalog.
 
-Each activity renders the surfaces its own operations create. Updates to a
-surface from a later activity, loading and error states, and user actions
-are not handled yet.
+### Surfaces live per thread
+
+A surface belongs to the agent's thread, not to the activity that created
+it. The chat shows it in the row of that activity, and a later activity,
+in the same turn or a later one, updates it in place: an activity that
+only changes or deletes a surface shows nothing in its own row. The
+surfaces render below a `CopilotAgentScope`, or, without one, for the
+client's agent whose messages hold the activity. Moving the agent to
+another thread starts with no surfaces, and the thread's history rebuilds
+them.
+
+To show a surface somewhere else, like a panel pinned above the chat, use
+`A2uiSurfaceView`. `A2uiActivityRenderer.maybeOf(context)` returns the
+thread's `A2uiSurfaceRegistry`, whose `surfaces` say which activity created
+each surface and which changed it last. `isSuperseded` is `true` once
+another surface was created or changed in a later turn, for apps that
+freeze older surfaces:
+
+```dart
+A2uiSurfaceView(
+  surfaceId: 'dashboard',
+  placeholder: const Text('No dashboard yet'),
+)
+```
+
+To let the agent change one part of a surface cheaply, bind each part to
+its own data path. A list of cards whose texts read `/items/0/name`,
+`/items/1/name` and so on is updated by a single small operation, and only
+the card bound to it rebuilds:
+
+```json
+{"version": "v0.9", "updateDataModel": {"surfaceId": "cities", "path": "/items/1", "value": {"name": "Arequipa"}}}
+```
+
+Loading and error states and user actions are not handled yet. Operations
+the renderer rejects are reported to `FlutterError.reportError`.
 
 ## Learning from what the user does
 

@@ -43,7 +43,8 @@ packages/copilotkit_flutter   Flutter, re-exports copilotkit
   a2ui        CopilotA2ui: advertises the app's A2UI catalog to the
               agent and renders the A2UI surfaces of `a2ui-surface`
               activities with `a2ui_flutter` and its catalogs
-              (A2uiActivityRenderer)
+              (A2uiActivityRenderer), kept per thread in an
+              A2uiSurfaceRegistry (A2uiSurfaceView)
   agent       CopilotAgentScope, AgentStateBuilder
   tools       CopilotTool, CopilotHumanInTheLoop, ToolRenderer,
               ToolCallWidget
@@ -171,7 +172,7 @@ barrel:
 | | `client` | Client | `run`, `transport`, `threads`, `memories`, `trajectory`, `messages`, `agent`, `tools`, `context` |
 | `copilotkit_flutter` | `client` | Presentation | the core |
 | | `activities` | Presentation | the core |
-| | `a2ui` | Presentation | `activities`, `client`, `context`, the core |
+| | `a2ui` | Presentation | `activities`, `agent`, `client`, `context`, the core |
 | | `agent`, `tools`, `context` | Presentation | `client`, the core |
 | | `chat` | Presentation | `client`, the core |
 | | `learning` | Presentation | `client`, `agent`, `tools`, the core |
@@ -303,15 +304,21 @@ runtime's A2UI middleware stamps on the surfaces it creates, and sets the
 every run ([ADR 0019](adr/0019-a2ui-catalog-advertising-and-protocol-baseline.md)).
 It renders its child below an `A2uiActivityRenderer` with the same
 catalogs. `A2uiActivityRenderer` is the `ActivityRenderer` for
-`a2ui-surface`. Each
-activity gets an `A2uiActivityView` with a `MessageProcessor` of its own
-(`A2uiActivitySurfaces`). It reads the activity's `a2ui_operations` as
-`A2uiOperations`, which drops the routing `surfaceId` some agents put on an
-envelope and renames the middleware's legacy basic catalog id, and applies
-only the envelopes a cumulative snapshot adds, so a surface keeps its state
-while the agent streams it. A surface lives in the activity that created
-it, for now; a thread-scoped registry replaces the per-activity processor
-in [#244](https://github.com/VGVentures/copilotkit_flutter_sdk/issues/244).
+`a2ui-surface`. A2UI surfaces live per thread, not per activity
+([ADR 0020](adr/0020-a2ui-surfaces-live-per-thread.md)). The renderer keeps
+an `A2uiSurfaceRegistry` for each agent whose activities it shows: one
+`MessageProcessor` for the agent's thread, which follows `CopilotAgent.stream`
+and applies every `a2ui-surface` activity of the state in message order. It
+reads each activity's `a2ui_operations` as `A2uiOperations`, which drops the
+routing `surfaceId` some agents put on an envelope and renames the
+middleware's legacy basic catalog id. A cumulative snapshot applies only the
+envelopes it adds; a surface's operations that match, as canonical JSON, the
+ones already applied for the same activity are skipped; and a repeated
+`createSurface` is dropped. A thread switch, or history that removes or
+reorders the activities applied, rebuilds the surfaces from scratch. Each
+`ActivityWidget` renders, with `A2uiSurfaceView`, the surfaces its activity
+created (`ownerMessageId`), so a later activity updates a surface in place,
+in the row where it was born.
 
 An agent opened on an existing thread, or switched to one, gets its
 conversation back through `AgentRunner`'s `ThreadConnector`: it clears the

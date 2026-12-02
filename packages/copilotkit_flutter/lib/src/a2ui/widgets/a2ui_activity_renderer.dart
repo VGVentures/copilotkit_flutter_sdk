@@ -1,19 +1,29 @@
+/// @docImport 'package:copilotkit_flutter/src/a2ui/widgets/a2ui_surface_view.dart';
 /// @docImport 'package:copilotkit_flutter/src/activities/activities.dart';
 library;
+
+import 'dart:async';
 
 import 'package:a2ui_flutter/a2ui_flutter.dart';
 import 'package:a2ui_flutter/basic_catalog.dart' as v1_0;
 import 'package:a2ui_flutter/v0_9/basic_catalog.dart' as v0_9;
+import 'package:collection/collection.dart';
+import 'package:copilotkit/copilotkit.dart';
+import 'package:copilotkit_flutter/src/a2ui/a2ui_surface_registries.dart';
+import 'package:copilotkit_flutter/src/a2ui/a2ui_surface_registry.dart';
+import 'package:copilotkit_flutter/src/a2ui/models/a2ui_operations.dart';
+import 'package:copilotkit_flutter/src/a2ui/models/a2ui_surface_error.dart';
 import 'package:copilotkit_flutter/src/a2ui/widgets/a2ui_activity_view.dart';
+import 'package:copilotkit_flutter/src/a2ui/widgets/a2ui_surface_registry_scope.dart';
 import 'package:copilotkit_flutter/src/activities/activities.dart';
+import 'package:copilotkit_flutter/src/agent/agent.dart';
 import 'package:flutter/widgets.dart';
 
 /// Renders the A2UI surfaces of the agent's `a2ui-surface` activities in its
 /// subtree, with [catalogs].
 ///
-/// An [ActivityRenderer] for [activityType]: every [ActivityWidget] below it
-/// renders an `a2ui-surface` activity as the surfaces its operations build.
-/// Put it above the chat, next to the other renderers:
+/// An [ActivityRenderer] for [activityType]. Put it above the chat, next to
+/// the other renderers:
 ///
 /// ```dart
 /// A2uiActivityRenderer(
@@ -22,10 +32,19 @@ import 'package:flutter/widgets.dart';
 /// )
 /// ```
 ///
-/// Each activity is rendered on its own: a surface lives in the activity
-/// that created it, and an activity that only updates a surface created by
-/// another one shows nothing. An activity without operations, like one whose
-/// surface is still building, shows nothing either.
+/// Surfaces live per thread, not per activity: it keeps an
+/// [A2uiSurfaceRegistry] for each agent whose activities it renders, and
+/// every activity of the thread applies to it in message order. An
+/// [ActivityWidget] below shows the surfaces its activity created, and they
+/// update in place when a later activity, in the same turn or a later one,
+/// changes them. An activity that only changes or deletes surfaces created
+/// by an earlier one shows nothing, and neither does one whose surface is
+/// still building. Read a registry with [maybeOf] to place surfaces
+/// elsewhere, or show one with [A2uiSurfaceView].
+///
+/// The agent of an activity is the one of the nearest [CopilotAgentScope],
+/// or else the client's open agent whose messages hold it. Operations the
+/// renderer rejects are reported to [FlutterError.reportError].
 class const A2uiActivityRenderer({
   /// The subtree where `a2ui-surface` activities render.
   required final Widget child,
@@ -39,12 +58,12 @@ class const A2uiActivityRenderer({
   final List<CatalogImplementation>? catalogs,
 
   super.key,
-}) extends StatelessWidget {
+}) extends StatefulWidget {
   /// Creates a renderer for the A2UI surfaces in [child].
   this;
 
   /// The activity type of A2UI surfaces, `a2ui-surface`.
-  static const activityType = 'a2ui-surface';
+  static const String activityType = A2uiOperations.activityType;
 
   /// The v0.9 and v1.0 basic catalogs of `a2ui_flutter`, the default
   /// [catalogs].
@@ -56,14 +75,69 @@ class const A2uiActivityRenderer({
     v1_0.basicCatalog(),
   ]);
 
-  @override
-  Widget build(BuildContext context) {
-    final catalogs = this.catalogs ?? basicCatalogs;
-    return ActivityRenderer(
-      activityType: activityType,
-      builder: (context, activity) =>
-          A2uiActivityView(activity: activity, catalogs: catalogs),
-      child: child,
-    );
+  /// Returns the surface registry of [agent], or of the agent of the
+  /// nearest [CopilotAgentScope] when [agent] is `null`, kept by the nearest
+  /// [A2uiActivityRenderer].
+  ///
+  /// Returns `null` when there is no renderer or no agent.
+  static A2uiSurfaceRegistry? maybeOf(
+    BuildContext context, {
+    CopilotAgent? agent,
+  }) {
+    final registries = A2uiSurfaceRegistryScope.maybeOf(context);
+    final scoped = agent ?? CopilotAgentScope.maybeOf(context);
+    return scoped == null ? null : registries?.registryFor(scoped);
   }
+
+  @override
+  State<A2uiActivityRenderer> createState() => _A2uiActivityRendererState();
+}
+
+class _A2uiActivityRendererState extends State<A2uiActivityRenderer> {
+  late A2uiSurfaceRegistries _registries = _createRegistries();
+
+  A2uiSurfaceRegistries _createRegistries() => A2uiSurfaceRegistries(
+    catalogs: widget.catalogs ?? A2uiActivityRenderer.basicCatalogs,
+    onError: _report,
+  );
+
+  void _report(A2uiSurfaceError error) => FlutterError.reportError(
+    FlutterErrorDetails(
+      exception: error.error,
+      stack: error.stackTrace,
+      library: 'copilotkit_flutter',
+      context: ErrorDescription(
+        'while applying the A2UI operations of ${error.messageId}',
+      ),
+    ),
+  );
+
+  @override
+  void didUpdateWidget(A2uiActivityRenderer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (const ListEquality<CatalogImplementation>().equals(
+      oldWidget.catalogs ?? A2uiActivityRenderer.basicCatalogs,
+      widget.catalogs ?? A2uiActivityRenderer.basicCatalogs,
+    )) {
+      return;
+    }
+    unawaited(_registries.close());
+    _registries = _createRegistries();
+  }
+
+  @override
+  void dispose() {
+    unawaited(_registries.close());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => A2uiSurfaceRegistryScope(
+    registries: _registries,
+    child: ActivityRenderer(
+      activityType: A2uiActivityRenderer.activityType,
+      builder: (context, activity) => A2uiActivityView(activity: activity),
+      child: widget.child,
+    ),
+  );
 }

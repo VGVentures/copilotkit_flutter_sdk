@@ -1,94 +1,60 @@
-import 'package:a2ui_core/a2ui_core.dart';
-import 'package:a2ui_flutter/a2ui_flutter.dart';
 import 'package:collection/collection.dart';
 import 'package:copilotkit/copilotkit.dart';
-import 'package:copilotkit_flutter/src/a2ui/a2ui_activity_surfaces.dart';
-import 'package:copilotkit_flutter/src/a2ui/models/a2ui_operations.dart';
+import 'package:copilotkit_flutter/src/a2ui/widgets/a2ui_surface_registry_scope.dart';
+import 'package:copilotkit_flutter/src/a2ui/widgets/a2ui_surface_view.dart';
+import 'package:copilotkit_flutter/src/a2ui/widgets/a2ui_surfaces_builder.dart';
+import 'package:copilotkit_flutter/src/agent/agent.dart';
+import 'package:copilotkit_flutter/src/client/client.dart';
 import 'package:flutter/widgets.dart';
 
-/// Renders the A2UI surfaces that the operations of one `a2ui-surface`
-/// [activity] build, with [catalogs].
+/// Renders the A2UI surfaces that the `a2ui-surface` [activity] created.
 ///
-/// The view keeps its surfaces while [activity] changes, and applies each
-/// new snapshot or delta to them. A payload the processor rejects is
-/// reported to [FlutterError.reportError], and the surfaces keep what
-/// applied before it.
-class A2uiActivityView extends StatefulWidget {
-  /// Creates a view of the surfaces of [activity].
-  const new({required this.activity, required this.catalogs, super.key});
-
+/// The surfaces live in the registry of the agent's thread, so they keep
+/// updating in place when later activities change them. An activity that
+/// only changes surfaces created by another one, or that has not created one
+/// yet, shows nothing.
+///
+/// The agent is the one of the nearest [CopilotAgentScope], or else the
+/// [CopilotKit] client's open agent whose messages hold [activity].
+class const A2uiActivityView({
   /// The `a2ui-surface` activity whose surfaces are shown.
-  final ActivityMessage activity;
-
-  /// The catalogs the surfaces are rendered with, in priority order.
-  final List<CatalogImplementation> catalogs;
-
-  @override
-  State<A2uiActivityView> createState() => _A2uiActivityViewState();
-}
-
-class _A2uiActivityViewState extends State<A2uiActivityView> {
-  late A2uiActivitySurfaces _surfaces;
-
-  @override
-  void initState() {
-    super.initState();
-    _surfaces = A2uiActivitySurfaces(catalogs: widget.catalogs);
-    _apply();
-  }
-
-  @override
-  void didUpdateWidget(A2uiActivityView oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!const ListEquality<CatalogImplementation>().equals(
-      oldWidget.catalogs,
-      widget.catalogs,
-    )) {
-      _surfaces.dispose();
-      _surfaces = A2uiActivitySurfaces(catalogs: widget.catalogs);
-      _apply();
-    } else if (oldWidget.activity != widget.activity) {
-      _apply();
-    }
-  }
-
-  void _apply() {
-    try {
-      _surfaces.apply(A2uiOperations.fromActivity(widget.activity));
-    } on A2uiError catch (error, stack) {
-      FlutterError.reportError(
-        FlutterErrorDetails(
-          exception: error,
-          stack: stack,
-          library: 'copilotkit_flutter',
-          context: ErrorDescription(
-            'while applying the A2UI operations of ${widget.activity.id}',
-          ),
-        ),
-      );
-    }
-  }
-
-  @override
-  void dispose() {
-    _surfaces.dispose();
-    super.dispose();
-  }
+  required final ActivityMessage activity,
+  super.key,
+}) extends StatelessWidget {
+  /// Creates a view of the surfaces [activity] created.
+  this;
 
   @override
   Widget build(BuildContext context) {
-    final surfaces = [
-      for (final surface in _surfaces.surfaces)
-        A2uiSurface(key: ObjectKey(surface), surface: surface),
-    ];
-    return switch (surfaces) {
-      [] => const SizedBox.shrink(),
-      [final surface] => surface,
-      _ => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: surfaces,
-      ),
-    };
+    final agent =
+        CopilotAgentScope.maybeOf(context) ??
+        CopilotKit.maybeOf(context)?.agents.values.firstWhereOrNull(
+          (agent) => agent.state.messages.any((m) => m.id == activity.id),
+        );
+    final registries = A2uiSurfaceRegistryScope.maybeOf(context);
+    if (agent == null || registries == null) return const SizedBox.shrink();
+    return A2uiSurfacesBuilder(
+      registry: registries.registryFor(agent),
+      builder: (context, surfaces) {
+        final views = [
+          for (final entry in surfaces.values)
+            if (entry.ownerMessageId == activity.id)
+              A2uiSurfaceView(
+                key: ValueKey(entry.surfaceId),
+                surfaceId: entry.surfaceId,
+                agent: agent,
+              ),
+        ];
+        return switch (views) {
+          [] => const SizedBox.shrink(),
+          [final view] => view,
+          _ => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: views,
+          ),
+        };
+      },
+    );
   }
 }
