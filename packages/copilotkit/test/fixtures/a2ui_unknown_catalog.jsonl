@@ -1,4 +1,4 @@
-{"fixture":{"source":"synthetic","basedOn":"@ag-ui/a2ui-middleware 0.0.10 and 0.0.16","note":"An agent tool returns a surface whose createSurface names a catalog the client doesn't render; the middleware passes tool-result operations through as an activity on a2ui-surface-<toolCallId>. Hand-built until the recorded fixtures of #247 replace it."}}
+{"fixture":{"source":"synthetic","basedOn":"@ag-ui/a2ui-middleware 0.0.10 and 0.0.16","note":"An agent tool returns a surface whose createSurface names a catalog the client doesn't render; the middleware passes tool-result operations through as an activity on a2ui-surface-<toolCallId>. No recorded counterpart: the recorder's agents only name the basic catalog."}}
 {"type":"RUN_STARTED","threadId":"thread-a2ui-catalog","runId":"run-catalog-1","protocolVersion":"1.0","input":{"threadId":"thread-a2ui-catalog","runId":"run-catalog-1","state":{},"messages":[{"id":"user-1","role":"user","content":"Plan my trip."}],"tools":[],"context":[]}}
 {"type":"TOOL_CALL_START","toolCallId":"call-1","toolCallName":"plan_trip","parentMessageId":"assistant-1"}
 {"type":"TOOL_CALL_END","toolCallId":"call-1"}

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:ag_ui/ag_ui.dart';
 import 'package:test/test.dart';
 
@@ -223,6 +225,160 @@ void main() {
 
       expect(fixture.isSynthetic, isTrue);
       expect(fixture.events.last, isA<TextMessageContentEvent>());
+    });
+  });
+
+  group('recorded A2UI fixtures', () {
+    const cases = [
+      'action_round_trip',
+      'delete_surface',
+      'failed_render',
+      'history_snapshot',
+      'invalid_render',
+      'progressive_data',
+      'retry_then_success',
+      'tool_result',
+      'update_turn',
+    ];
+    const middlewares = {'1.79.0': '0.0.10', '1.91.0': '0.0.16'};
+
+    List<Map<String, Object?>> statusesOf(List<BaseEvent> events) => [
+      for (final event in events.whereType<ActivitySnapshotEvent>())
+        if (event.content case final Map<String, Object?> content
+            when content.containsKey('status'))
+          content,
+    ];
+
+    for (final version in A2uiRecording.runtimeVersions) {
+      test('$version records every case', () {
+        expect(A2uiRecording.namesOf(version), cases);
+      });
+
+      for (final name in cases) {
+        test('$version $name decodes completely, run by run', () {
+          final recording = A2uiRecording.load(version, name);
+
+          expect(recording.header, {
+            'source': 'recorded',
+            'runtimeVersion': version,
+            'middlewareVersion': middlewares[version],
+            'case': name,
+            'recorder': 'example/tool/runtime/record-a2ui.ts',
+            'note': isA<String>(),
+          });
+          expect(recording.info['version'], version);
+          for (final exchange in recording.exchanges) {
+            expect(exchange.route, anyOf('run', 'connect'));
+            expect(exchange.undecodable, isEmpty);
+            expect(exchange.events.first, isA<RunStartedEvent>());
+            expect(exchange.events.last, isA<RunFinishedEvent>());
+          }
+        });
+      }
+    }
+
+    test('a failed render_a2ui result decodes without its metadata', () {
+      final results = A2uiRecording.load('1.91.0', 'invalid_render')
+          .exchanges
+          .single
+          .rawEvents
+          .where((event) => event['type'] == 'TOOL_CALL_RESULT');
+
+      expect(results.single, containsPair('metadata', isA<Object>()));
+      expect(
+        A2uiRecording.load(
+          '1.91.0',
+          'invalid_render',
+        ).events.whereType<ToolCallResultEvent>().single.content,
+        contains('"status":"failed"'),
+      );
+    });
+
+    test('0.0.10 paints components the catalog lacks, 0.0.16 fails them', () {
+      final painted = statusesOf(
+        A2uiRecording.load('1.79.0', 'invalid_render').events,
+      );
+      final failed = statusesOf(
+        A2uiRecording.load('1.91.0', 'invalid_render').events,
+      );
+
+      expect(painted, everyElement(containsPair('status', 'building')));
+      expect(
+        A2uiRecording.load(
+          '1.79.0',
+          'invalid_render',
+        ).events.whereType<ActivitySnapshotEvent>().last.content,
+        containsPair(
+          'a2ui_operations',
+          contains(
+            containsPair(
+              'updateComponents',
+              containsPair(
+                'components',
+                contains(containsPair('component', 'Carousel')),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(failed.first, {'status': 'building'});
+      expect(failed, contains(containsPair('status', 'retrying')));
+      expect(failed.last, {
+        'status': 'failed',
+        'error': isA<String>(),
+        'errors': [containsPair('code', 'unknown_component')],
+      });
+    });
+
+    test('a generation that never validates fails with its attempts', () {
+      for (final version in A2uiRecording.runtimeVersions) {
+        final statuses = statusesOf(
+          A2uiRecording.load(version, 'failed_render').events,
+        );
+
+        expect(statuses.first, {'status': 'building'}, reason: version);
+        expect(statuses.last, {
+          'status': 'failed',
+          'error': 'Failed to generate valid A2UI after 3 attempt(s)',
+          'attempts': hasLength(3),
+          'maxAttempts': 3,
+        }, reason: version);
+      }
+    });
+
+    test('a connect replays the history, with a MESSAGES_SNAPSHOT from '
+        '1.91.0 on', () {
+      List<BaseEvent> connect(String version) =>
+          A2uiRecording.load(version, 'history_snapshot').exchanges.last.events;
+
+      expect(connect('1.79.0').whereType<MessagesSnapshotEvent>(), isEmpty);
+      final [empty, history] = connect('1.91.0')
+          .whereType<MessagesSnapshotEvent>()
+          .toList();
+      expect(empty.messages, isEmpty);
+      expect(history.messages.whereType<ActivityMessage>().map((m) => m.id), [
+        'a2ui-surface-run-1-render',
+        'a2ui-surface-run-2-track_order',
+      ]);
+    });
+
+    test('a tool result may hold its operations as a JSON string', () {
+      final contents = [
+        for (final event in A2uiRecording.load(
+          '1.79.0',
+          'tool_result',
+        ).events.whereType<ToolCallResultEvent>())
+          jsonDecode(event.content),
+      ];
+
+      expect(
+        contents.first,
+        containsPair('a2ui_operations', isA<List<Object?>>()),
+      );
+      expect(
+        jsonDecode(contents.last as String),
+        containsPair('a2ui_operations', isA<List<Object?>>()),
+      );
     });
   });
 }
