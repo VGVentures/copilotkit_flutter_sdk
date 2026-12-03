@@ -27,6 +27,8 @@ void main() {
       'a2ui_failed',
       'a2ui_invalid_after_good',
       'a2ui_unknown_catalog',
+      'a2ui_action_round_trip_0_0_10',
+      'a2ui_action_round_trip_0_0_16',
     ];
 
     for (final name in names) {
@@ -100,6 +102,8 @@ void main() {
         'a2ui_failed',
         'a2ui_invalid_after_good',
         'a2ui_unknown_catalog',
+        'a2ui_action_round_trip_0_0_10',
+        'a2ui_action_round_trip_0_0_16',
       ]) {
         final fixture = loadFixture(name);
 
@@ -124,6 +128,42 @@ void main() {
           (content['a2ui_operations']! as List<Object?>).first,
           containsPair('createSurface', isA<Map<String, Object?>>()),
         );
+      }
+    });
+
+    test('the A2UI action round trips send the action on a run with no new '
+        'user message', () {
+      for (final name in [
+        'a2ui_action_round_trip_0_0_10',
+        'a2ui_action_round_trip_0_0_16',
+      ]) {
+        final [first, second] = loadFixture(name).events
+            .whereType<RunStartedEvent>()
+            .toList();
+        List<Object?> userIds(RunStartedEvent event) => [
+          for (final message in event.input!.messages)
+            if (message is UserMessage) message.id,
+        ];
+
+        expect(first.input!.forwardedProps, isNot(contains('a2uiAction')));
+        expect(
+          second.input!.forwardedProps,
+          containsPair('a2uiAction', {
+            'userAction': {
+              'name': 'refresh_item',
+              'surfaceId': 'items',
+              'sourceComponentId': 'refresh-2',
+              'timestamp': isA<String>(),
+              'context': {
+                'itemIndex': 2,
+                'pinnedIds': ['a', 'b'],
+                'filterMax': 30,
+              },
+            },
+          }),
+          reason: name,
+        );
+        expect(userIds(second), userIds(first), reason: name);
       }
     });
 
