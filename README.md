@@ -128,6 +128,11 @@ Send these prompts to see each part of the SDK:
   appears; the agent continues with your answer.
 - **App context:** "Where do I live?" The agent answers from the current user
   that the app shares as context (Ada, from Lima).
+- **A2UI with a custom catalog:** Tap the A2UI button in the app bar, then
+  "Show me three suggestions under $30." The agent renders cards from the
+  app's own catalog; pin two, tap refresh on the third, and only that card
+  changes. See [A2UI](example/README.md#a2ui) and the
+  [A2UI quickstart](packages/copilotkit_flutter/README.md#quickstart-a-custom-catalog).
 - **Stop:** Tap the stop button while a reply streams. The partial reply stays,
   and you can send the next message.
 

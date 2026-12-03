@@ -15,6 +15,9 @@ class const ChatView({
 
   /// Called with the id of the thread the user switches to. `null` for none.
   final ValueChanged<String>? onThreadSelected,
+
+  /// More buttons for the app bar, after the chat's own.
+  final List<Widget> actions = const [],
   super.key,
 }) extends StatelessWidget {
   @override
@@ -56,6 +59,7 @@ class const ChatView({
             icon: const Icon(Icons.forum_outlined),
             onPressed: () => _openThreads(context),
           ),
+          ...actions,
         ],
       ),
       body: SafeArea(

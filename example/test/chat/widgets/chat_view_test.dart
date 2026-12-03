@@ -61,6 +61,27 @@ void main() {
       );
     });
 
+    testWidgets('adds the given buttons to the app bar', (tester) async {
+      when(() => bloc.state).thenReturn(const CopilotChatState());
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BlocProvider<CopilotChatBloc>.value(
+            value: bloc,
+            child: const ChatView(actions: [Icon(Icons.star)]),
+          ),
+        ),
+      );
+
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byIcon(Icons.star),
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('shows a notice when the last run failed', (tester) async {
       when(() => bloc.state).thenReturn(const CopilotChatState(error: 'boom'));
 

@@ -12,6 +12,10 @@ class const ChatPage({
   /// Called with the id of the thread the user switches to, e.g. to keep it
   /// for the next launch. `null` for none.
   final ValueChanged<String>? onThreadSelected,
+
+  /// More buttons for the app bar, after the chat's own, e.g. one that
+  /// opens another screen.
+  final List<Widget> actions = const [],
   super.key,
 }) extends StatelessWidget {
   /// Id of the agent this page chats with.
@@ -20,6 +24,10 @@ class const ChatPage({
   @override
   Widget build(BuildContext context) => CopilotChatProvider(
     agentId: agentId,
-    child: ChatView(header: header, onThreadSelected: onThreadSelected),
+    child: ChatView(
+      header: header,
+      onThreadSelected: onThreadSelected,
+      actions: actions,
+    ),
   );
 }
