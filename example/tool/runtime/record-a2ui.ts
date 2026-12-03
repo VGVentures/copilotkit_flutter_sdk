@@ -10,7 +10,8 @@
 // middleware, as it does for a Flutter client that advertises a catalog.
 // The recorder posts what the Flutter client posts, reads the SSE stream the
 // client would read, and writes one JSONL file per case to
-// packages/copilotkit/test/fixtures/a2ui/<runtime version>/<case>.jsonl:
+// packages/copilotkit/test/fixtures/a2ui/<runtime version>/<case>.jsonl, or,
+// for a case of the example app, to example/test/fixtures/a2ui/:
 //
 //   {"fixture": {...}}            header
 //   {"info": {...}}               the runtime's GET /info
@@ -371,6 +372,74 @@ const danglingChild = {
 
 const ops = (operations: Json[]) => JSON.stringify({ a2ui_operations: operations });
 
+// The example app's catalog (example/lib/a2ui/item_catalog.dart), as the
+// context entry its CopilotA2ui sends: the id, and the required props of the
+// components the item_refresh case uses.
+const exampleCatalogContext = {
+  description: catalogContext.description,
+  value: JSON.stringify({
+    catalogId: "https://github.com/VGVentures/copilotkit_flutter_sdk/example/item_catalog/v0_9.json",
+    components: {
+      Column: { type: "object", required: ["children"] },
+      ItemList: { type: "object", required: ["items"] },
+      ItemCard: { type: "object", required: ["itemId", "title"] },
+      RangeFilter: { type: "object", required: ["value"] },
+    },
+  }),
+};
+
+/** An ItemCard bound to /items/<index>, as the example agent's prompt asks. */
+function itemCard(index: number): Json {
+  const at = (key: string) => ({ path: `/items/${index}/${key}` });
+  return {
+    id: `card-${index}`,
+    component: "ItemCard",
+    itemId: at("id"),
+    title: at("title"),
+    subtitle: at("subtitle"),
+    price: at("price"),
+    pinnedIds: { path: "/pinnedIds" },
+    onRefresh: {
+      event: {
+        name: "refresh_item",
+        context: {
+          itemIndex: index,
+          pinnedIds: { path: "/pinnedIds" },
+          filterMax: { path: "/filter/max" },
+        },
+      },
+    },
+  };
+}
+
+const itemSurface = {
+  surfaceId: "items",
+  components: [
+    { id: "root", component: "Column", children: ["filter", "list"] },
+    {
+      id: "filter",
+      component: "RangeFilter",
+      label: "Up to",
+      value: { path: "/filter/max" },
+      min: 0,
+      max: 100,
+    },
+    { id: "list", component: "ItemList", items: ["card-0", "card-1", "card-2"] },
+    itemCard(0),
+    itemCard(1),
+    itemCard(2),
+  ],
+  data: {
+    items: [
+      { id: "a", title: "Lamp", subtitle: "Brass desk lamp", price: 24 },
+      { id: "b", title: "Mug", subtitle: "Stoneware, 350 ml", price: 12 },
+      { id: "c", title: "Plant", subtitle: "Snake plant", price: 28 },
+    ],
+    pinnedIds: [],
+    filter: { max: 30 },
+  },
+};
+
 /** What the agent says when the 0.0.16 middleware re-invokes it after a
  * render: a short reply and no tool call, which ends the run. */
 function acknowledge(turn: Turn): boolean {
@@ -392,6 +461,14 @@ interface Case {
   note: string;
   steps: Step[];
   script: Script;
+  /** The agent the client runs, when it is not `default`. */
+  agentId?: string;
+  /** The catalog context entry the client sends, when it is not the
+   * shared small basic one. */
+  catalog?: Json;
+  /** Where the case's fixtures go, relative to this file, when they are not
+   * the SDK's: a case of the example app is replayed by the example. */
+  out?: string;
 }
 
 const cases: Record<string, Case> = {
@@ -554,6 +631,53 @@ const cases: Record<string, Case> = {
       turn.text("Here you go.");
     },
   },
+  item_refresh: {
+    note:
+      "The example app's A2UI flow, with its custom catalog: turn 1 renders an " +
+      "ItemList of three ItemCards bound to /items/0 to /items/2 and a " +
+      "RangeFilter bound to /filter/max. The user pins two items, moves the " +
+      "filter to 25 and refreshes the third; the action carries that state " +
+      "in its context, and the refresh_item server tool answers with one " +
+      "updateDataModel of /items/2.",
+    agentId: "a2ui",
+    catalog: exampleCatalogContext,
+    out: "../../test/fixtures/a2ui",
+    steps: [
+      { run: "Show me three suggestions under $30." },
+      {
+        action: {
+          name: "refresh_item",
+          surfaceId: "items",
+          sourceComponentId: "card-2",
+          timestamp: "2026-12-01T12:00:00.000Z",
+          context: { itemIndex: 2, pinnedIds: ["a", "b"], filterMax: 25 },
+        },
+      },
+    ],
+    script: (turn) => {
+      if (turn.isAction) {
+        const args = {
+          surfaceId: "items",
+          itemIndex: 2,
+          item: { id: "d", title: "Fern", subtitle: "Boston fern", price: 22 },
+        };
+        turn.backendTool(
+          "refresh_item",
+          args,
+          ops([
+            {
+              version: "v0.9",
+              updateDataModel: { surfaceId: args.surfaceId, path: "/items/2", value: args.item },
+            },
+          ]),
+        );
+        turn.text("I swapped the plant for a fern under $25.");
+        return;
+      }
+      if (acknowledge(turn)) return;
+      turn.render(splitArgs(itemSurface));
+    },
+  },
 };
 
 // ---------------------------------------------------------------------------
@@ -626,12 +750,13 @@ async function post(url: string, body: Json): Promise<Event[]> {
 }
 
 async function record(name: string, spec: Case): Promise<Json[]> {
-  const runtime = new CopilotRuntime({ agents: { default: ScriptedAgent.of(spec.script) } });
+  const agentId = spec.agentId ?? "default";
+  const runtime = new CopilotRuntime({ agents: { [agentId]: ScriptedAgent.of(spec.script) } });
   const server: Server = createServer(createCopilotNodeListener({ runtime, basePath }));
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const { port } = server.address() as { port: number };
   const root = `http://127.0.0.1:${port}${basePath}`;
-  const base = `${root}/agent/default`;
+  const base = `${root}/agent/${agentId}`;
   const threadId = `thread-${name.replaceAll("_", "-")}`;
   // The runtime's GET /info, which the client reads before its first run.
   const lines: Json[] = [{ info: await (await fetch(`${root}/info`)).json() }];
@@ -658,7 +783,7 @@ async function record(name: string, spec: Case): Promise<Json[]> {
           state: {},
           messages,
           tools: [],
-          context: [catalogContext],
+          context: [spec.catalog ?? catalogContext],
           forwardedProps,
         };
       }
@@ -705,11 +830,11 @@ function normalize(lines: Json[]): Json[] {
 
 async function main() {
   const selected = args.case ? [args.case] : Object.keys(cases);
-  const outDir = join(outRoot, runtimeVersion);
-  mkdirSync(outDir, { recursive: true });
   for (const name of selected) {
     const spec = cases[name];
     if (!spec) throw new Error(`Unknown case ${name}. Cases: ${Object.keys(cases).join(", ")}`);
+    const outDir = join(spec.out ? resolve(here, spec.out) : outRoot, runtimeVersion);
+    mkdirSync(outDir, { recursive: true });
     const lines = normalize(await record(name, spec));
     const header = {
       fixture: {

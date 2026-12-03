@@ -207,6 +207,104 @@ When the runtime turns A2UI on by itself, with its `a2ui` config,
 `A2uiActivityRenderer(catalogs: ..., child: ...)` renders the surfaces
 without advertising a catalog.
 
+### Quickstart: a custom catalog
+
+The example app's A2UI screen
+([`example/lib/a2ui/`](https://github.com/VGVentures/copilotkit_flutter_sdk/tree/main/example/lib/a2ui)) is a complete app to copy:
+a catalog of three components, the agent's surfaces in the chat, one card
+refreshed in place, and an action that carries local state. These are its
+steps.
+
+**1. Declare the A2UI packages** at the versions `copilotkit_flutter` pins,
+and `json_schema_builder` for the schemas:
+
+```yaml
+dependencies:
+  a2ui_core: 0.10.0
+  a2ui_flutter: 0.6.0
+  json_schema_builder: ^0.1.7
+```
+
+**2. Write each component** as a schema and a builder. The builder reads
+its props with `ComponentProps`, writes a two-way bound prop with
+`props.writable`, and runs an action with `props.action`:
+
+```dart
+final itemCard = ComponentImplementation(
+  name: 'ItemCard',
+  schema: Schema.object(
+    description: 'One item. Bind every value to the item\'s own path.',
+    properties: {
+      'title': CommonSchemas.dynamicString,
+      'price': CommonSchemas.dynamicNumber,
+      'onRefresh': CommonSchemas.action,
+    },
+    required: ['title'],
+  ),
+  builder: (context, node, props, buildChild) => ItemCard(
+    title: props.string('title') ?? '',
+    price: props.number('price'),
+    onRefresh: props.action('onRefresh'),
+  ),
+);
+```
+
+**3. Put them in a catalog** under your own id. A v0.9 surface draws on
+one catalog, so add the basic components it lays them out with; a v1.0
+catalog holds only your components and goes next to the basic one:
+
+```dart
+import 'package:a2ui_flutter/v0_9/basic_catalog.dart' as v0_9;
+
+final itemCatalog = CatalogImplementation(
+  id: 'https://example.com/items/v0_9/catalog.json',
+  components: [v0_9.BasicComponents.column, v0_9.BasicComponents.text, itemCard],
+  themeSchema: v0_9.BasicComponents.api.themeSchema,
+  protocolVersion: v0_9.BasicComponents.api.protocolVersion,
+  definitions: v0_9.BasicComponents.api.definitions,
+);
+```
+
+**4. Attach it** with `CopilotA2ui` above the chat. It advertises the
+catalog, so the runtime stamps its id on the surfaces it creates, and the
+chat's `ActivityWidget` renders them:
+
+```dart
+static final catalogs = [itemCatalog]; // once, outside build
+
+CopilotA2ui(
+  protocol: A2uiProtocol.v0_9, // v1_0 with CopilotKit runtime 1.91+
+  catalogs: catalogs,
+  child: const ChatPage(),
+)
+```
+
+**5. Turn A2UI on in the runtime** for the agent, and give it a
+fixed-schema tool for updates, so a small change never depends on the model
+writing a valid surface:
+
+```ts
+const runtime = new CopilotRuntime({
+  agents,
+  a2ui: { injectA2UITool: true, agents: ["a2ui"] },
+});
+
+// refresh_item's result: one card, in place.
+return { a2ui_operations: [{ version: "v0.9",
+  updateDataModel: { surfaceId, path: `/items/${itemIndex}`, value: item } }] };
+```
+
+**6. Handle actions.** An action reaches the agent as a turn of its own,
+with the context its component declared (see [Actions](#actions)). The
+example's cards keep pins in the surface's data, at `/pinnedIds`, and its
+filter writes `/filter/max`; the refresh action reads both, so the agent
+gets `{"itemIndex": 2, "pinnedIds": ["a", "b"], "filterMax": 25}`.
+
+To update one card alone, the agent binds each card to its own
+`/items/<index>` and lists the cards by id, as the next section shows. A
+template over `/items` renders the same list, but its cards can't each
+carry their own index in an action.
+
 ### Surfaces live per thread
 
 A surface belongs to the agent's thread, not to the activity that created

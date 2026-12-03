@@ -1,4 +1,5 @@
 import 'package:copilotkit_flutter/copilotkit_flutter.dart';
+import 'package:example/a2ui/a2ui.dart';
 import 'package:example/app/app.dart';
 import 'package:example/chat/widgets/chat_page.dart';
 import 'package:flutter/material.dart';
@@ -15,6 +16,7 @@ void main() {
       );
 
       expect(find.byType(ChatPage), findsOneWidget);
+      expect(find.byType(A2uiButton), findsOneWidget);
       final client = CopilotKit.of(tester.element(find.byType(ChatPage)));
       expect(client.agents.keys, [ChatPage.agentId]);
     });

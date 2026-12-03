@@ -161,6 +161,75 @@ Without a valid `RUNTIME_URL`, the app shows a **Runtime URL missing** screen
 instead of the chat. The app logs errors through `dart:developer`, so check the
 debug console when something fails.
 
+## A2UI
+
+The **A2UI** button in the chat's app bar opens a chat with the runtime's
+`a2ui` agent (`tool/runtime/a2ui_agent.ts`), which builds its UI from the
+app's own A2UI catalog. It is the reference for an app that renders A2UI
+with custom components:
+
+- `lib/a2ui/item_catalog.dart`: the catalog. Three components,
+  `ItemList`, `ItemCard` and `RangeFilter`, next to the basic `Column`,
+  `Row`, `Text` and `Divider`. Each component is a class with a schema and
+  a builder (`item_card_component.dart` and the others), and its widget is
+  plain Flutter (`widgets/item_card.dart` and the others).
+- `lib/a2ui/widgets/a2ui_page.dart`: `CopilotA2ui` advertises the catalog
+  and renders the agent's surfaces in the chat below it.
+- `tool/runtime/server.ts`: `a2ui: { injectA2UITool: true, agents: ["a2ui"] }`
+  turns the runtime's A2UI middleware on for that agent only, and
+  `refresh_item`, a server tool with a fixed schema, answers a refresh with
+  one `updateDataModel` of `/items/<index>`.
+
+The flow it shows:
+
+1. The agent renders an `ItemList` of `ItemCard`s, each bound to its own
+   `/items/<index>`, and a `RangeFilter` bound to `/filter/max`.
+2. Pinning a card and moving the filter only change the surface's data:
+   pins go to `/pinnedIds`, the filter to `/filter/max`. Nothing is sent.
+3. Refresh on a card sends its `refresh_item` action. Its context,
+   `{itemIndex, pinnedIds, filterMax}`, reads that local state.
+4. The agent calls `refresh_item`, and only that card changes.
+
+### Protocol version
+
+The runtime pins CopilotKit 1.79, whose A2UI middleware (0.0.10) only
+generates A2UI v0.9, so `A2uiPage.protocol` is `A2uiProtocol.v0_9` and the
+catalog is a v0.9 catalog. To use A2UI 1.0 on CopilotKit 1.91 or later:
+
+1. Set `@copilotkit/runtime` to `1.91.0` in `tool/runtime/package.json` and
+   run `npm install` there. Change the `version: "v0.9"` of the
+   `refresh_item` envelope in `tool/runtime/a2ui_agent.ts` to `"1.0"`.
+2. Write the components' schemas with `CommonSchemasV1` and a `$ref` to
+   `common_types.json` for the action, in a catalog with
+   `protocolVersion: A2uiProtocolVersion.v1_0` and only the three item
+   components, and pass it with the v1.0 basic catalog:
+   `[itemCatalogV1_0, basicCatalog()]`. A v1.0 surface draws on several
+   catalogs, so it doesn't copy the basic components.
+3. Set `A2uiPage.protocol` to `A2uiProtocol.v1_0`.
+
+See the `a2ui_flutter` README, "Defining Custom Components", for a v1.0
+component.
+
+### Tests
+
+`test/a2ui/widgets/a2ui_page_test.dart` replays the flow recorded from
+runtimes 1.79 and 1.91 (`test/fixtures/a2ui/`) through the real client and
+page, and checks that the action carries the pins and the filter and that
+only the third card rebuilds. `npm run record:a2ui -- --case item_refresh`
+in `tool/runtime` records it again (see "Re-recording A2UI fixtures" in
+`CONTRIBUTING.md`).
+
+`test/a2ui_live_test.dart` runs the same flow against a real runtime and
+model. It is skipped unless `COPILOTKIT_LIVE_RUNTIME_URL` is set, so it never
+runs on CI:
+
+```sh
+./tool/start_runtime.sh   # in one terminal, with a model key
+cd example
+COPILOTKIT_LIVE_RUNTIME_URL=http://localhost:8200/api/copilotkit \
+  flutter test test/a2ui_live_test.dart
+```
+
 ## Troubleshooting
 
 When a message fails in the app, the chat only shows **Something went wrong.
@@ -245,6 +314,20 @@ into its shared state.
   answers.
 - Edit a word in the document, then ask "Add one sentence at the end". The
   new version keeps your edit.
+
+### A2UI
+
+These checks cover the A2UI screen (see [A2UI](#a2ui)).
+
+- Tap the A2UI button in the app bar, then tap **Show me three suggestions
+  under $30.** A building row shows, then a filter set to $30 and three
+  cards, each priced at $30 or less.
+- Pin the first two cards and move the filter to $25. Nothing is sent.
+- Tap refresh on the third card. A pending row shows under the surface, then
+  only the third card changes, to an item at $25 or less. The first two keep
+  their pins, and the agent replies in one sentence.
+- The chat shows no `render_a2ui`, `refresh_item` or `log_a2ui_event` rows
+  besides the agent's reply.
 
 ### Learning capture
 

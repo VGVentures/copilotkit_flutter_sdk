@@ -5,13 +5,14 @@
   "type": "module",
   "scripts": {
     "start": "tsx server.ts",
-    "test": "tsx --test config.test.ts document_agent.test.ts",
+    "test": "tsx --test config.test.ts document_agent.test.ts a2ui_agent.test.ts",
     "record:a2ui": "tsx record-a2ui.ts"
   },
   "dependencies": {
     "@ag-ui/core": "1.0.2",
     "@copilotkit/runtime": "1.79.0",
-    "ai": "6.0.306"
+    "ai": "6.0.306",
+    "zod": "3.25.76"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",

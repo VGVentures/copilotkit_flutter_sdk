@@ -8,6 +8,7 @@ import {
   CopilotRuntime,
 } from "@copilotkit/runtime/v2";
 import { createCopilotNodeListener } from "@copilotkit/runtime/v2/node";
+import { a2uiAgent, a2uiAgentId } from "./a2ui_agent.ts";
 import { defaultUser, resolveLearningContainerId } from "./config.ts";
 import { documentAgent } from "./document_agent.ts";
 
@@ -28,7 +29,17 @@ const agents = {
   // Writes a document into the shared state while it streams; the app's
   // Document screen renders it token by token.
   document: documentAgent(model),
+  // Renders the app's item catalog with A2UI and refreshes one item in
+  // place through its refresh_item tool; the app's A2UI screen chats with it.
+  [a2uiAgentId]: a2uiAgent(model),
 };
+
+// Turns the A2UI middleware on for the a2ui agent only: it gives the agent
+// the render_a2ui tool, turns the surfaces it renders and the a2ui_operations
+// its tools return into activities, and writes the user's actions into the
+// thread. The app advertises its catalog with every run, so the runtime
+// needs no schema of its own.
+const a2ui = { injectA2UITool: true, agents: [a2uiAgentId] };
 
 // With CPK_INTELLIGENCE_API_KEY the runtime records threads in Intelligence
 // and assigns each one to a Learning container. Without it, it serves plain
@@ -42,6 +53,7 @@ const learningContainerId = intelligenceApiKey
 const runtime = intelligenceApiKey
   ? new CopilotRuntime({
       agents,
+      a2ui,
       intelligence: new CopilotKitIntelligence({
         apiKey: intelligenceApiKey,
         // Must return the same id for every run of a thread, and before its
@@ -53,7 +65,7 @@ const runtime = intelligenceApiKey
       // read the project's. Without it the /memories routes answer 404.
       memory: { access: () => ({ user: "read-write", project: "read" }) },
     })
-  : new CopilotRuntime({ agents });
+  : new CopilotRuntime({ agents, a2ui });
 
 function lanAddresses(): string[] {
   return Object.values(networkInterfaces())

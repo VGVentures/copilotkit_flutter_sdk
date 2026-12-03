@@ -196,7 +196,10 @@ cd ../runtime
 npm run record:a2ui -- --runtime-dir ../runtime-1.91
 ```
 
-Pass `--case <name>` to record one case. The recorder starts the runtime
+Pass `--case <name>` to record one case. The `item_refresh` case is the
+example app's A2UI flow, with its own catalog and agent id, and goes to
+`example/test/fixtures/a2ui/<runtime version>/` instead, where
+`example/test/a2ui/widgets/a2ui_page_test.dart` replays it. The recorder starts the runtime
 on a free local port for each case and posts the requests the Flutter
 client sends. Each file starts with a `{"fixture": {...}}` header (the
 runtime and middleware versions and what the case does), then the

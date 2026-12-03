@@ -1,4 +1,5 @@
 import 'package:copilotkit_flutter/copilotkit_flutter.dart';
+import 'package:example/a2ui/a2ui.dart';
 import 'package:example/app/error_logger.dart';
 import 'package:example/app/thread_id_store.dart';
 import 'package:example/chat/chat.dart';
@@ -41,6 +42,7 @@ class const App({
                   child: ChatPage(
                     header: const TodoPanel(),
                     onThreadSelected: _threadIdStore?.save,
+                    actions: const [A2uiButton()],
                   ),
                 ),
               ),

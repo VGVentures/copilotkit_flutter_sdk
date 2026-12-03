@@ -366,17 +366,28 @@ with its features in `lib/` instead of `lib/src/`:
 
 - `main.dart` reads the runtime URL and runs `App`, which provides the
   `CopilotKit` client to the widget tree.
-- Each feature (`app`, `chat`, `demo`) has a barrel and only the folders it
-  needs: `models/` for the app's JSON models, logic classes like
-  `WeatherService` at its root, and `widgets/`. Features import each other
-  only through their barrels.
+- Each feature (`app`, `chat`, `demo`, `a2ui`, ...) has a barrel and only
+  the folders it needs: `models/` for the app's JSON models, logic classes
+  like `WeatherService` at its root, and `widgets/`. Features import each
+  other only through their barrels, without cycles: `app` puts the `a2ui`
+  feature's button in the chat's app bar, and `a2ui` reuses the chat's
+  message list and composer.
+- `a2ui` is the A2UI reference: its catalog (`ItemCatalog`) and a class per
+  component (`ItemCardComponent`, with its schema and builder) at its root,
+  and the components' plain Flutter widgets in `widgets/`.
 - A page provides what its view reads: `ChatPage` wraps `ChatView` in a
   `CopilotChatProvider`.
-- It imports the SDK only through the `copilotkit_flutter` barrel, and `ack`
-  to build tool schemas. It doesn't declare `copilotkit` in its
-  `pubspec.yaml`.
+- It imports the SDK only through the `copilotkit_flutter` barrel, `ack`
+  to build tool schemas, and `a2ui_flutter`, `a2ui_core` and
+  `json_schema_builder` to build its A2UI catalog. It doesn't declare
+  `copilotkit` in its `pubspec.yaml`.
 - Tests mirror `lib/`: `lib/demo/weather_service.dart` is covered by
   `test/demo/weather_service_test.dart`.
+  `test/a2ui/widgets/a2ui_page_test.dart` replays the A2UI flow recorded in
+  `test/fixtures/a2ui/` through the real client and page, the way
+  `copilotkit_flutter`'s recorded fixture test does, and
+  `test/a2ui_live_test.dart` runs it against a real runtime, skipped unless
+  `COPILOTKIT_LIVE_RUNTIME_URL` is set.
 
 ## Following the architecture
 
