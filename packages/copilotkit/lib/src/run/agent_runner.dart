@@ -50,17 +50,25 @@ class AgentRunner({
 
   /// Runs a turn of [agent], after appending [message] if given.
   ///
+  /// [forwardedProps] go with the first run of the turn only, merged over
+  /// the client's properties; the follow-up runs after tool calls don't send
+  /// them. A call that doesn't start a turn discards them.
+  ///
   /// Completes with `true` when the turn ends, whatever its outcome, and
   /// never throws: errors go to the error handler and to
   /// [CopilotAgentState.error]. Completes with `false` at once, without
   /// appending [message] or changing any state, while [agent] is already in a
   /// turn or a stop of its turn is still in flight.
-  Future<bool> run(CopilotAgent agent, {Message? message}) async {
+  Future<bool> run(
+    CopilotAgent agent, {
+    Message? message,
+    Map<String, Object?> forwardedProps = const {},
+  }) async {
     final agentId = agent.state.agentId;
     // A stop removes the turn before it ends it, so the agent is still
     // running until the stop is done.
     if (_turns.containsKey(agentId) || agent.state.isRunning) return false;
-    final turn = Turn(agent);
+    final turn = Turn(agent, forwardedProps: forwardedProps);
     _turns[agentId] = turn;
     // Started first, so the agent's first new state is already running.
     agent.startTurn();

@@ -103,6 +103,53 @@ void main() {
       expect(input.forwardedProps, {'locale': 'en'});
     });
 
+    group('forwardedProps', () {
+      ag_ui.RunAgentInput build({
+        Map<String, Object?>? properties,
+        Map<String, Object?> forwardedProps = const {},
+      }) => const RunInputBuilder().call(
+        agent: agent,
+        tools: const [],
+        context: const [],
+        properties: properties,
+        forwardedProps: forwardedProps,
+      );
+
+      test('merges the run props over the properties, key by key', () {
+        final input = build(
+          properties: const {
+            'locale': 'en',
+            'a2uiAction': {'old': true},
+          },
+          forwardedProps: const {
+            'a2uiAction': {
+              'userAction': {'name': 'refresh'},
+            },
+          },
+        );
+
+        expect(input.forwardedProps, {
+          'locale': 'en',
+          'a2uiAction': {
+            'userAction': {'name': 'refresh'},
+          },
+        });
+      });
+
+      test('sends the run props when there are no properties', () {
+        final input = build(forwardedProps: const {'action': 'refresh'});
+
+        expect(input.forwardedProps, {'action': 'refresh'});
+      });
+
+      test('sends the properties alone when the run has no props', () {
+        expect(build(properties: const {'locale': 'en'}).forwardedProps, {
+          'locale': 'en',
+        });
+        expect(build().forwardedProps, isNull);
+      });
+    });
+
     test('adds properties to empty object parameters', () {
       final input = const RunInputBuilder().call(
         agent: agent,

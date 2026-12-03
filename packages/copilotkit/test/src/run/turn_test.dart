@@ -14,6 +14,22 @@ void main() {
       expect(turn.run, isNull);
     });
 
+    test('gives its forwarded props to the first taker only', () {
+      final turn = Turn(
+        CopilotAgent(agentId: 'default'),
+        forwardedProps: const {'action': 'refresh'},
+      );
+
+      expect(turn.takeForwardedProps(), {'action': 'refresh'});
+      expect(turn.takeForwardedProps(), isEmpty);
+    });
+
+    test('has no forwarded props by default', () {
+      final turn = Turn(CopilotAgent(agentId: 'default'));
+
+      expect(turn.takeForwardedProps(), isEmpty);
+    });
+
     test('holds the attached run until it is detached', () async {
       final turn = Turn(CopilotAgent(agentId: 'default'));
       final subscription = const Stream<ag_ui.BaseEvent>.empty().listen(null);

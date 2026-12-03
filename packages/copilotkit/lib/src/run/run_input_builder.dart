@@ -21,11 +21,16 @@ class const RunInputBuilder({
   /// The input for a new run of [agent], with the client [tools], the
   /// [context] entries (each value JSON-encoded) and the forwarded
   /// [properties], if any.
+  ///
+  /// The run's own [forwardedProps] are merged over [properties], key by
+  /// key: a key in both takes the value from [forwardedProps]. The merge is
+  /// shallow, so a nested map is replaced, not merged.
   RunAgentInput call({
     required CopilotAgentState agent,
     required Iterable<ClientTool<Object?>> tools,
     required Iterable<AgentContextEntry> context,
     Map<String, Object?>? properties,
+    Map<String, Object?> forwardedProps = const {},
   }) => RunAgentInput(
     threadId: agent.threadId,
     runId: _uuid.v4(),
@@ -47,6 +52,8 @@ class const RunInputBuilder({
       for (final entry in context)
         Context(description: entry.description, value: jsonEncode(entry.value)),
     ],
-    forwardedProps: properties,
+    forwardedProps: forwardedProps.isEmpty
+        ? properties
+        : {...?properties, ...forwardedProps},
   );
 }

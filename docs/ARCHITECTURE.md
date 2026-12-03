@@ -260,6 +260,12 @@ When a run ends with tool calls, `AgentRunner` hands the turn to its
 ([ADR 0009](adr/0009-human-in-the-loop-responses.md)). Each result is applied
 to the agent as an event, and `AgentRunner` starts the next run.
 
+`RunInputBuilder` sends the client's `properties` as the forwarded props of
+every run. Props given to `runAgent` belong to its `Turn`: the turn's first
+run takes them and merges them over `properties`, and the runs after tool
+calls don't send them
+([ADR 0017](adr/0017-run-scoped-forwarded-props.md)).
+
 An agent opened on an existing thread, or switched to one, gets its
 conversation back through `AgentRunner`'s `ThreadConnector`: it clears the
 agent, asks the transport to `connect` to the thread, and applies the replayed

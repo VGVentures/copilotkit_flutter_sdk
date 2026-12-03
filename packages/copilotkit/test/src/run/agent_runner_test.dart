@@ -82,6 +82,34 @@ void main() {
         },
       );
 
+      test(
+        'drops the forwarded props of a call that started no turn',
+        () async {
+          events = StreamController<ag_ui.BaseEvent>();
+          runs
+            ..add(events.stream)
+            ..add(const Stream.empty());
+          final first = runner.run(agent);
+          await pumpEventQueue();
+
+          final dropped = runner.run(
+            agent,
+            forwardedProps: const {'action': 'refresh'},
+          );
+          expect(await dropped, isFalse);
+
+          events.add(ag_ui.RunFinishedEvent(threadId: threadId(), runId: 'r'));
+          await events.close();
+          await first;
+          await runner.run(agent);
+
+          expect(sentInputs().map((input) => input.forwardedProps), [
+            null,
+            null,
+          ]);
+        },
+      );
+
       test('is running as soon as the run starts', () async {
         events = StreamController<ag_ui.BaseEvent>();
         runs.add(events.stream);
@@ -855,6 +883,18 @@ void main() {
       Map<String, Object?>? receivedArgs;
       CancellationSignal? receivedSignal;
       late List<ToolCallStatus> statuses;
+
+      test('sends the forwarded props with the first run only', () async {
+        registerTool(weatherTool((_, {required signal}) async => 'ok'));
+        queueToolCallAndReply();
+
+        await runner.run(agent, forwardedProps: const {'action': 'refresh'});
+
+        expect(sentInputs().map((input) => input.forwardedProps), [
+          {'action': 'refresh'},
+          null,
+        ]);
+      });
 
       test('runs the handler, sends the result and runs again', () async {
         registerTool(

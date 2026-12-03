@@ -204,6 +204,29 @@ void main() {
         expect(agent.state.isRunning, isFalse);
       });
 
+      test('sends the run props over the properties for one turn', () async {
+        stubRun(const Stream.empty());
+
+        await client.runAgent(
+          'default',
+          forwardedProps: const {
+            'a2uiAction': {
+              'userAction': {'name': 'refresh'},
+            },
+          },
+        );
+        expect(sentInput().forwardedProps, {
+          'userId': '42',
+          'a2uiAction': {
+            'userAction': {'name': 'refresh'},
+          },
+        });
+
+        stubRun(const Stream.empty());
+        await client.runAgent('default');
+        expect(sentInput().forwardedProps, {'userId': '42'});
+      });
+
       test('opens an agent that was never opened', () async {
         stubRun(const Stream.empty());
 

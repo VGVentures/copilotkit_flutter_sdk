@@ -59,6 +59,21 @@ for (final message in client.agent('default').state.messages) {
 }
 ```
 
+## Forwarded props
+
+`properties`, given to `CopilotKitClient`, are sent with every run as the
+run's forwarded props. A turn can add its own with `runAgent`'s
+`forwardedProps`: they are merged over `properties` key by key, and go with
+the first run of that turn only, so the runs that follow tool calls, and
+later turns, don't send them again:
+
+```dart
+await client.runAgent(
+  'default',
+  forwardedProps: {'action': 'refresh'},
+);
+```
+
 ## Shared state
 
 An agent's `CopilotAgentState.sharedState` is sent with every run as the
