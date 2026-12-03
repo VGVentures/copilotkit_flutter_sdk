@@ -276,7 +276,8 @@ surface is building; a builder of your own makes its own announcement.
 Malformed operations never throw: the registry's `errors`, and
 `errorsOf(surfaceId)` for one surface, report them once, together with the
 errors a surface raises while it renders, and they are logged with
-`dart:developer`. They are not sent to the agent.
+`dart:developer`. They are not sent to the agent unless you turn on
+`reportErrorsToAgent` (see [Actions](#actions)).
 
 The chat hides the runtime's A2UI plumbing below the renderer: the
 `render_a2ui` and `log_a2ui_event` tool calls and the
@@ -291,7 +292,72 @@ ChatRowFilterScope(
 )
 ```
 
-User actions are not handled yet.
+### Actions
+
+When the user taps a button or submits a form on a surface, the component
+fires its `event` action, and the action goes back to the agent: it starts
+a turn with no user message, and the action travels as the run's forwarded
+props, `{"a2uiAction": {"userAction": {...}}}`, which is where the
+runtime's A2UI middleware reads it. The middleware writes the action into
+the thread's history itself, and the chat hides that entry. The
+`userAction` is the A2UI `action` body: `name`, `surfaceId`,
+`sourceComponentId`, `timestamp` and `context`, plus `userMessage`,
+`catalogId` and `metadata` when the action has them (`A2uiUserAction`).
+
+The `context` is how an action carries local state. Its entries are
+resolved against the surface's data when the action fires, so bind them to
+the paths the user changed. A refresh button whose context reads the pinned
+items and a slider's value:
+
+```json
+{
+  "id": "refresh-2",
+  "component": "Button",
+  "child": "refresh-2-label",
+  "action": {
+    "event": {
+      "name": "refresh_item",
+      "context": {
+        "itemIndex": 2,
+        "pinnedIds": {"path": "/pinnedIds"},
+        "filterMax": {"path": "/filter/max"}
+      }
+    }
+  }
+}
+```
+
+sends `"context": {"itemIndex": 2, "pinnedIds": ["a", "b"], "filterMax": 30}`.
+A2UI v1.0 writes the bindings as `{"@path": "/filter/max"}`; the action
+the agent gets is the same.
+
+The registry's `actionStatuses` keeps the last action of each surface while
+it is `A2uiActionPending`, and after it is `A2uiActionFailed` (its turn
+ended with an error) or `A2uiActionDropped` (the agent was already in a
+turn, so nothing was sent; the action is not queued). A surface ignores
+its other actions while one is pending. The surface shows a small row of
+text for each; pass `action` to `CopilotA2ui`, `A2uiActivityRenderer` or
+one `A2uiSurfaceView` to show your own:
+
+```dart
+CopilotA2ui(
+  protocol: A2uiProtocol.v1_0,
+  action: (context, status) => switch (status) {
+    A2uiActionPending() => const LinearProgressIndicator(),
+    A2uiActionFailed() => const ErrorRow(message: 'That did not work.'),
+    A2uiActionDropped() => const ErrorRow(message: 'Wait for the reply.'),
+  },
+  child: const ChatPage(),
+)
+```
+
+Actions go through the nearest `CopilotKit` client. With
+`reportErrorsToAgent: true`, the surfaces' errors go to the agent too, as
+an action named `a2ui_error` whose context lists them, so it can fix what it
+sent. It is off by default. Only the errors of what arrives during a turn,
+and those a surface raises while it renders, are reported, in one action
+once the turn ends; after one report nothing more is reported until the
+user acts again.
 
 ## Learning from what the user does
 

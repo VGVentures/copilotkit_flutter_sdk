@@ -3,6 +3,7 @@
 library;
 
 import 'package:copilotkit_flutter/src/a2ui/a2ui_surface_registries.dart';
+import 'package:copilotkit_flutter/src/a2ui/models/a2ui_action_status.dart';
 import 'package:copilotkit_flutter/src/a2ui/models/a2ui_surface_status.dart';
 import 'package:flutter/widgets.dart';
 
@@ -27,6 +28,10 @@ class const A2uiSurfaceRegistryScope({
   final Widget Function(BuildContext context, A2uiSurfaceRejected status)?
   rejected,
 
+  /// Builds the row under a painted surface whose last action is pending,
+  /// failed or dropped, or `null` for the default.
+  final Widget Function(BuildContext context, A2uiActionStatus status)? action,
+
   super.key,
 }) extends InheritedWidget {
   /// Creates a scope that provides [registries] to [child].
@@ -42,5 +47,6 @@ class const A2uiSurfaceRegistryScope({
       registries != oldWidget.registries ||
       building != oldWidget.building ||
       failed != oldWidget.failed ||
-      rejected != oldWidget.rejected;
+      rejected != oldWidget.rejected ||
+      action != oldWidget.action;
 }

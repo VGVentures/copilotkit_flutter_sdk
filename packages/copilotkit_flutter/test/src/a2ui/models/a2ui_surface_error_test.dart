@@ -17,5 +17,35 @@ void main() {
       );
       expect(A2uiSurfaceError(error: error).messageId, isNull);
     });
+
+    test('writes the JSON the agent reads', () {
+      expect(
+        A2uiSurfaceError(
+          messageId: 'a',
+          surfaceId: 's',
+          error: A2uiError('bad', code: 'BAD'),
+        ).toJson(),
+        {'code': 'BAD', 'message': 'bad', 'surfaceId': 's', 'messageId': 'a'},
+      );
+      expect(
+        A2uiSurfaceError(
+          error: A2uiError(
+            'no write',
+            code: 'VALIDATION_FAILED',
+            cause: A2uiRendererError(
+              code: 'VALIDATION_FAILED',
+              surfaceId: 's',
+              message: 'no write',
+              path: '/form/name',
+            ),
+          ),
+        ).toJson(),
+        {
+          'code': 'VALIDATION_FAILED',
+          'message': 'no write',
+          'path': '/form/name',
+        },
+      );
+    });
   });
 }

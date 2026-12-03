@@ -5,8 +5,11 @@ import 'package:copilotkit_flutter/copilotkit_flutter.dart';
 import 'package:copilotkit_flutter/src/a2ui/widgets/a2ui_activity_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 
 import '../../../helpers/a2ui_fixtures.dart';
+
+class _MockCopilotKitClient extends Mock implements CopilotKitClient;
 
 void main() {
   group(A2uiActivityRenderer, () {
@@ -20,26 +23,30 @@ void main() {
 
     tearDown(() => client.close());
 
-    Widget app({List<CatalogImplementation>? catalogs, Widget? child}) =>
-        CopilotKit.value(
-          client: client,
-          child: MaterialApp(
-            home: Scaffold(
-              body: A2uiActivityRenderer(
-                catalogs: catalogs,
-                child: CopilotAgentScope(
-                  agentId: 'default',
-                  child:
-                      child ??
-                      ActivityWidget(
-                        activity:
-                            agent.state.messages.single as ActivityMessage,
-                      ),
-                ),
-              ),
+    Widget app({
+      List<CatalogImplementation>? catalogs,
+      Widget? child,
+      bool reportErrorsToAgent = false,
+      CopilotKitClient? withClient,
+    }) => CopilotKit.value(
+      client: withClient ?? client,
+      child: MaterialApp(
+        home: Scaffold(
+          body: A2uiActivityRenderer(
+            catalogs: catalogs,
+            reportErrorsToAgent: reportErrorsToAgent,
+            child: CopilotAgentScope(
+              agentId: 'default',
+              child:
+                  child ??
+                  ActivityWidget(
+                    activity: agent.state.messages.single as ActivityMessage,
+                  ),
             ),
           ),
-        );
+        ),
+      ),
+    );
 
     test('renders the a2ui-surface activity type', () {
       expect(A2uiActivityRenderer.activityType, 'a2ui-surface');
@@ -121,6 +128,67 @@ void main() {
       expect(rebuilt.surface, isNot(same(surface.surface)));
       expect(surface.surface.isDisposed, isTrue);
       expect(find.text('Lima'), findsOneWidget);
+    });
+
+    testWidgets('rebuilds the surfaces when reportErrorsToAgent changes', (
+      tester,
+    ) async {
+      agent.setMessages([loadA2uiActivities('activity_snapshots').last]);
+      await tester.pumpWidget(app());
+      final surface = tester.widget<A2uiSurface>(find.byType(A2uiSurface));
+
+      await tester.pumpWidget(app(reportErrorsToAgent: true));
+
+      expect(surface.surface.isDisposed, isTrue);
+      expect(find.text('Lima'), findsOneWidget);
+    });
+
+    testWidgets('sends the actions of its surfaces through the nearest '
+        'client, and moves to a new one', (tester) async {
+      final first = _MockCopilotKitClient();
+      final second = _MockCopilotKitClient();
+      for (final mock in [first, second]) {
+        when(
+          () => mock.runAgent(
+            any(),
+            forwardedProps: any(named: 'forwardedProps'),
+          ),
+        ).thenAnswer((_) async => true);
+        when(() => mock.agent(any())).thenReturn(agent);
+      }
+      agent.setMessages([
+        loadA2uiActivities('a2ui_action_round_trip_0_0_16')[1],
+      ]);
+      final view = A2uiSurfaceView(surfaceId: 'items', agent: agent);
+      await tester.pumpWidget(app(withClient: first, child: view));
+
+      await tester.tap(find.text('Refresh'));
+      await tester.pump();
+      verify(
+        () => first.runAgent(
+          'default',
+          forwardedProps: any(
+            named: 'forwardedProps',
+            that: contains('a2uiAction'),
+          ),
+        ),
+      ).called(1);
+      clearInteractions(first);
+
+      await tester.pumpWidget(app(withClient: second, child: view));
+      await tester.tap(find.text('Refresh'));
+      await tester.pump();
+
+      verify(
+        () => second.runAgent(
+          'default',
+          forwardedProps: any(named: 'forwardedProps'),
+        ),
+      ).called(1);
+      verifyNever(
+        () =>
+            first.runAgent(any(), forwardedProps: any(named: 'forwardedProps')),
+      );
     });
 
     testWidgets('keeps the surfaces for equal catalogs', (tester) async {

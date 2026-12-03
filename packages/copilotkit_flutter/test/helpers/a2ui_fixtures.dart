@@ -27,6 +27,20 @@ List<ActivityMessage> loadA2uiActivities(String name) => [
       ),
 ];
 
+/// The `forwardedProps` of each `RUN_STARTED` input of a wire fixture in
+/// `copilotkit`'s `test/fixtures/`, in order: what the client sent with each
+/// run.
+List<Map<String, Object?>> loadA2uiForwardedProps(String name) => [
+  for (final line in File(
+    '../copilotkit/test/fixtures/$name.jsonl',
+  ).readAsLinesSync().skip(1).where((line) => line.trim().isNotEmpty))
+    if (jsonDecode(line) case {
+      'type': 'RUN_STARTED',
+      'input': {'forwardedProps': final Map<String, Object?> props},
+    })
+      props,
+];
+
 /// The conversations an agent holds while it applies a wire fixture in
 /// `copilotkit`'s `test/fixtures/`, one after each event that changes its
 /// user or activity messages, in order.

@@ -7,6 +7,11 @@ export 'package:copilotkit/copilotkit.dart';
 
 export 'src/a2ui/a2ui.dart'
     show
+        A2uiActionDispatcher,
+        A2uiActionDropped,
+        A2uiActionFailed,
+        A2uiActionPending,
+        A2uiActionStatus,
         A2uiActivityRenderer,
         A2uiCatalogSchema,
         A2uiIssue,
@@ -21,6 +26,7 @@ export 'src/a2ui/a2ui.dart'
         A2uiSurfaceRetrying,
         A2uiSurfaceStatus,
         A2uiSurfaceView,
+        A2uiUserAction,
         CopilotA2ui;
 export 'src/activities/activities.dart';
 export 'src/agent/agent.dart';

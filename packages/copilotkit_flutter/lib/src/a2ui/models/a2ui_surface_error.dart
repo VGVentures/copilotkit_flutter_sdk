@@ -31,6 +31,17 @@ class const A2uiSurfaceError({
   /// Creates the error [error] of the surface [surfaceId].
   this;
 
+  /// The JSON of the error the agent reads when the app reports it:
+  /// its `code` and `message`, the `surfaceId` and `messageId` when known,
+  /// and the `path` a renderer error names.
+  Map<String, Object?> toJson() => Map.unmodifiable({
+    'code': error.code,
+    'message': error.message,
+    'surfaceId': ?surfaceId,
+    'messageId': ?messageId,
+    if (error.cause case A2uiRendererError(:final path?)) 'path': path,
+  });
+
   @override
   List<Object?> get props => [messageId, error, surfaceId, stackTrace];
 }

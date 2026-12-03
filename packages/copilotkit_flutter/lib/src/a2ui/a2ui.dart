@@ -1,5 +1,7 @@
+export 'a2ui_action_dispatcher.dart';
 export 'a2ui_surface_registries.dart';
 export 'a2ui_surface_registry.dart';
+export 'models/a2ui_action_status.dart';
 export 'models/a2ui_catalog_schema.dart';
 export 'models/a2ui_issue.dart';
 export 'models/a2ui_operations.dart';
@@ -7,6 +9,7 @@ export 'models/a2ui_protocol.dart';
 export 'models/a2ui_surface_entry.dart';
 export 'models/a2ui_surface_error.dart';
 export 'models/a2ui_surface_status.dart';
+export 'models/a2ui_user_action.dart';
 export 'widgets/a2ui_activity_renderer.dart';
 export 'widgets/a2ui_activity_view.dart';
 export 'widgets/a2ui_surface_registry_scope.dart';

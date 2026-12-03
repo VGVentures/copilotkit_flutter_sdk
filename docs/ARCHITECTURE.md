@@ -45,8 +45,9 @@ packages/copilotkit_flutter   Flutter, re-exports copilotkit
               activities with `a2ui_flutter` and its catalogs
               (A2uiActivityRenderer), kept per thread in an
               A2uiSurfaceRegistry with their lifecycle statuses
-              (A2uiSurfaceView), and hides its plumbing rows from
-              the chat
+              (A2uiSurfaceView), sends the user's actions back to
+              the agent (A2uiActionDispatcher), and hides its
+              plumbing rows from the chat
   agent       CopilotAgentScope, AgentStateBuilder
   tools       CopilotTool, CopilotHumanInTheLoop, ToolRenderer,
               ToolCallWidget
@@ -335,6 +336,17 @@ and is logged. `A2uiActivityRenderer` wraps its child in a
 calls and the `a2ui_action_context_*` messages; `CopilotChatProvider` maps
 rows with the filters of the scopes above it, so `chat` learns names to
 hide without importing `a2ui`.
+
+The actions a surface emits go back to the agent
+([ADR 0022](adr/0022-a2ui-user-actions.md)). The registry listens to its
+processor's `onAction` and hands each action, as an `A2uiUserAction`, to an
+`A2uiActionDispatcher`, which `A2uiActivityRenderer` builds with the
+nearest `CopilotKit` client. The dispatcher calls `runAgent` with no message
+and the action as run-scoped `forwardedProps` (`a2uiAction.userAction`),
+and reads the end of the turn into an `A2uiActionStatus` the registry keeps
+per surface: pending, failed, or dropped when `runAgent` returned `false`.
+With `reportErrorsToAgent`, the registry also batches its errors into one
+`a2ui_error` action per turn.
 
 An agent opened on an existing thread, or switched to one, gets its
 conversation back through `AgentRunner`'s `ThreadConnector`: it clears the

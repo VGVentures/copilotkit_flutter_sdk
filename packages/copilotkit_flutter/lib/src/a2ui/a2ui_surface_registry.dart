@@ -5,10 +5,13 @@ import 'package:a2ui_core/a2ui_core.dart';
 import 'package:a2ui_flutter/a2ui_flutter.dart';
 import 'package:collection/collection.dart';
 import 'package:copilotkit/copilotkit.dart';
+import 'package:copilotkit_flutter/src/a2ui/a2ui_action_dispatcher.dart';
+import 'package:copilotkit_flutter/src/a2ui/models/a2ui_action_status.dart';
 import 'package:copilotkit_flutter/src/a2ui/models/a2ui_operations.dart';
 import 'package:copilotkit_flutter/src/a2ui/models/a2ui_surface_entry.dart';
 import 'package:copilotkit_flutter/src/a2ui/models/a2ui_surface_error.dart';
 import 'package:copilotkit_flutter/src/a2ui/models/a2ui_surface_status.dart';
+import 'package:copilotkit_flutter/src/a2ui/models/a2ui_user_action.dart';
 
 /// The A2UI surfaces of one agent's thread, built from the agent's
 /// `a2ui-surface` activities with one `MessageProcessor`.
@@ -46,6 +49,14 @@ import 'package:copilotkit_flutter/src/a2ui/models/a2ui_surface_status.dart';
 /// throws to its surfaces; those reports are dropped. The registry gives the
 /// processor no outbound listener, which would carry the same reports again.
 ///
+/// With an [A2uiActionDispatcher], the actions the user takes on the
+/// surfaces go to the agent, and [actionStatuses] says where the last one of
+/// each surface is. While a surface's action is pending, the surface takes no
+/// other: its later actions are ignored. An action taken while the agent is
+/// in a turn reaches no agent and is [A2uiActionDropped]. With
+/// `reportsErrors`, [errors] go to the agent too, in batches, each as one
+/// [A2uiUserAction.errorReport] (see [A2uiSurfaceRegistry.new]).
+///
 /// The surfaces are rebuilt from scratch when the agent moves to another
 /// thread (empty until the new thread's history arrives), and when an
 /// activity it applied is gone or the activities change order, as when a
@@ -59,7 +70,26 @@ class A2uiSurfaceRegistry {
   /// the agent is closed with its client. Every error also goes to
   /// `onError` when given, including those of the activities applied here,
   /// before anyone can listen to [errors].
-  new({required CopilotAgent agent, required this._catalogs, this._onError}) {
+  ///
+  /// The user's actions go to the agent through `dispatcher`; without one
+  /// they go nowhere. With `reportsErrors` and a `dispatcher`, the errors go
+  /// to the agent as well:
+  ///
+  /// - Only the errors of activities that arrive while the agent is in a
+  ///   turn, and the errors surfaces raise while they render, are reported.
+  ///   Those of history, like a thread's replay, are not.
+  /// - The errors raised during a turn wait for it to end, and go in one
+  ///   action: an action sent during a turn would start none.
+  /// - After a report, nothing more is reported until the user acts again,
+  ///   by an action or a message, so an agent that keeps sending bad
+  ///   surfaces is not asked again and again.
+  new({
+    required CopilotAgent agent,
+    required this._catalogs,
+    this._onError,
+    this._dispatcher,
+    this._reportsErrors = false,
+  }) : _agent = agent {
     _ingest(agent.state);
     _subscription = agent.stream.listen(
       _ingest,
@@ -67,14 +97,19 @@ class A2uiSurfaceRegistry {
     );
   }
 
+  final CopilotAgent _agent;
   final List<CatalogImplementation> _catalogs;
   final void Function(A2uiSurfaceError error)? _onError;
+  final A2uiActionDispatcher? _dispatcher;
+  final bool _reportsErrors;
   late final StreamSubscription<CopilotAgentState> _subscription;
   final _surfaceChanges =
       StreamController<Map<String, A2uiSurfaceEntry>>.broadcast();
   final _errors = StreamController<A2uiSurfaceError>.broadcast();
   final _statusChanges =
       StreamController<Map<String, A2uiSurfaceStatus>>.broadcast();
+  final _actionStatusChanges =
+      StreamController<Map<String, A2uiActionStatus>>.broadcast();
 
   /// The checks a batch of components passes before it applies.
   ///
@@ -128,6 +163,23 @@ class A2uiSurfaceRegistry {
 
   Map<String, A2uiSurfaceStatus> _publishedStatuses = const {};
 
+  Map<String, A2uiActionStatus> _actionStatuses = const {};
+
+  /// Whether the agent was in a turn when the activities being applied
+  /// arrived.
+  bool _isLive = false;
+
+  /// The errors waiting for the agent's turn to end to be reported.
+  final _unreported = <A2uiSurfaceError>[];
+
+  /// Whether the last thing sent to the agent was an error report, so that
+  /// no more are sent until the user acts.
+  bool _hasReported = false;
+
+  /// The number of user messages in the thread, to tell when the user sends
+  /// one.
+  int _userMessages = 0;
+
   /// The live surfaces of the thread, by surface id, in creation order.
   Map<String, A2uiSurfaceEntry> get surfaces => _surfaces;
 
@@ -149,6 +201,17 @@ class A2uiSurfaceRegistry {
   /// Every new [statuses], when one changes, from the moment of listening.
   Stream<Map<String, A2uiSurfaceStatus>> get statusChanges =>
       _statusChanges.stream;
+
+  /// The status of the last action the user took on each surface, by
+  /// surface id, while it is pending, or after it failed or was dropped.
+  ///
+  /// A surface whose last action's turn ended well has none.
+  Map<String, A2uiActionStatus> get actionStatuses => _actionStatuses;
+
+  /// Every new [actionStatuses], when one changes, from the moment of
+  /// listening.
+  Stream<Map<String, A2uiActionStatus>> get actionStatusChanges =>
+      _actionStatusChanges.stream;
 
   /// The errors of every surface, from the moment of listening: operations
   /// the registry rejected, and the errors the surfaces raised while they
@@ -180,9 +243,11 @@ class A2uiSurfaceRegistry {
     _reset();
     _surfaces = const {};
     _publishedStatuses = const {};
+    _actionStatuses = const {};
     await _subscription.cancel();
     await _surfaceChanges.close();
     await _statusChanges.close();
+    await _actionStatusChanges.close();
     await _errors.close();
   }
 
@@ -190,7 +255,15 @@ class A2uiSurfaceRegistry {
     if (state.threadId != _threadId) {
       _reset();
       _threadId = state.threadId;
+      _unreported.clear();
+      _hasReported = false;
+      _userMessages = 0;
+      if (_actionStatuses.isNotEmpty) {
+        _actionStatuses = const {};
+        _actionStatusChanges.add(_actionStatuses);
+      }
     }
+    _isLive = state.isRunning;
     var turn = 0;
     final activities = <({ActivityMessage activity, int turn})>[];
     for (final message in state.messages) {
@@ -209,12 +282,66 @@ class A2uiSurfaceRegistry {
     )) {
       _reset();
     }
+    if (turn > _userMessages) _hasReported = false;
+    _userMessages = turn;
     for (final (:activity, :turn) in activities) {
       if (_activities[activity.id] == activity) continue;
       _activities[activity.id] = activity;
       _apply(activity, turn);
     }
+    _isLive = false;
     _publish();
+    if (!state.isRunning && _unreported.isNotEmpty) {
+      scheduleMicrotask(_sendErrors);
+    }
+  }
+
+  /// Sends the action a surface emitted to the agent, unless the surface's
+  /// last action is still pending, and keeps its status.
+  void _onAction(A2uiRendererAction emitted) {
+    final dispatcher = _dispatcher;
+    final surfaceId = emitted.surfaceId;
+    if (dispatcher == null || _actionStatuses[surfaceId] is A2uiActionPending) {
+      return;
+    }
+    final action = A2uiUserAction.fromRendererAction(emitted);
+    _hasReported = false;
+    _setActionStatus(surfaceId, A2uiActionPending(action: action));
+    unawaited(
+      dispatcher(_agent, action).then((status) {
+        if (_actionStatuses[surfaceId]?.action == action) {
+          _setActionStatus(surfaceId, status);
+        }
+      }),
+    );
+  }
+
+  void _setActionStatus(String surfaceId, A2uiActionStatus? status) {
+    if (isClosed) return;
+    _actionStatuses = Map.unmodifiable({
+      ...Map.of(_actionStatuses)..remove(surfaceId),
+      surfaceId: ?status,
+    });
+    _actionStatusChanges.add(_actionStatuses);
+  }
+
+  /// Sends the errors waiting to be reported in one action, once the agent
+  /// is out of its turn.
+  void _sendErrors() {
+    final dispatcher = _dispatcher;
+    if (isClosed ||
+        dispatcher == null ||
+        _unreported.isEmpty ||
+        _agent.state.isRunning) {
+      return;
+    }
+    final action = A2uiUserAction.errorReport(
+      List.of(_unreported),
+      timestamp: DateTime.now().toUtc(),
+    );
+    _unreported.clear();
+    _hasReported = true;
+    unawaited(dispatcher(_agent, action));
   }
 
   /// Applies the operations of [activity], in the turn [turn], surface by
@@ -381,6 +508,14 @@ class A2uiSurfaceRegistry {
     );
     _onError?.call(error);
     _errors.add(error);
+    // An error of an activity applied out of a turn is history.
+    if (!_reportsErrors ||
+        _hasReported ||
+        (error.messageId != null && !_isLive)) {
+      return;
+    }
+    _unreported.add(error);
+    if (error.messageId == null) scheduleMicrotask(_sendErrors);
   }
 
   MessageProcessor<ComponentImplementation> _createProcessor() {
@@ -389,6 +524,7 @@ class A2uiSurfaceRegistry {
       validationConfig: _validation,
     );
     processor.model.onError.subscribe(_onRendererError);
+    processor.model.onAction.subscribe(_onAction);
     processor.model.onSurfaceCreated.subscribe((surface) {
       final (:messageId, :turn) = _applying!;
       _placements[surface.id] = (
