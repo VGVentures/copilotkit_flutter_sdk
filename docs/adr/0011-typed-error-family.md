@@ -5,12 +5,12 @@
 ## Context
 
 This is item E3 of the comparison with another Dart SDK
-([#154](https://github.com/VGVentures/copilotkit_flutter_sdk/pull/154)),
-tracked in [#163](https://github.com/VGVentures/copilotkit_flutter_sdk/issues/163).
+([#154](https://github.com/VeryGoodOpenSource/copilotkit_flutter_sdk/pull/154)),
+tracked in [#163](https://github.com/VeryGoodOpenSource/copilotkit_flutter_sdk/issues/163).
 It must be decided before the Intelligence transport
-([#75](https://github.com/VGVentures/copilotkit_flutter_sdk/issues/75))
+([#75](https://github.com/VeryGoodOpenSource/copilotkit_flutter_sdk/issues/75))
 merges, so that transport follows the same rules, and E4
-([#164](https://github.com/VGVentures/copilotkit_flutter_sdk/issues/164))
+([#164](https://github.com/VeryGoodOpenSource/copilotkit_flutter_sdk/issues/164))
 depends on it.
 
 `CopilotAgentState.error` is an `Object?`. An app that wants to tell a

@@ -2,8 +2,8 @@
 
 <a href="https://verygood.ventures">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/VGVentures/copilotkit_flutter_sdk/main/docs/assets/vgv_logo_light.svg">
-    <img alt="Very Good Ventures" src="https://raw.githubusercontent.com/VGVentures/copilotkit_flutter_sdk/main/docs/assets/vgv_logo_dark.svg" width="300">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/VeryGoodOpenSource/copilotkit_flutter_sdk/main/docs/assets/vgv_logo_light.svg">
+    <img alt="Very Good Ventures" src="https://raw.githubusercontent.com/VeryGoodOpenSource/copilotkit_flutter_sdk/main/docs/assets/vgv_logo_dark.svg" width="300">
   </picture>
 </a>
 
@@ -174,10 +174,10 @@ consent first. Nothing is captured without `learning`.
 
 To run the tests and the checks CI runs, see [CONTRIBUTING.md][contributing_link].
 
-[ci_badge]: https://github.com/VGVentures/copilotkit_flutter_sdk/actions/workflows/main.yaml/badge.svg
-[ci_link]: https://github.com/VGVentures/copilotkit_flutter_sdk/actions/workflows/main.yaml
-[contributing_link]: https://github.com/VGVentures/copilotkit_flutter_sdk/blob/main/CONTRIBUTING.md
-[coverage_badge]: https://raw.githubusercontent.com/VGVentures/copilotkit_flutter_sdk/main/coverage_badge.svg
+[ci_badge]: https://github.com/VeryGoodOpenSource/copilotkit_flutter_sdk/actions/workflows/main.yaml/badge.svg
+[ci_link]: https://github.com/VeryGoodOpenSource/copilotkit_flutter_sdk/actions/workflows/main.yaml
+[contributing_link]: https://github.com/VeryGoodOpenSource/copilotkit_flutter_sdk/blob/main/CONTRIBUTING.md
+[coverage_badge]: https://raw.githubusercontent.com/VeryGoodOpenSource/copilotkit_flutter_sdk/main/coverage_badge.svg
 [license_badge]: https://img.shields.io/badge/license-MIT-blue.svg
 [license_link]: https://opensource.org/licenses/MIT
 [pub_badge]: https://img.shields.io/pub/v/copilotkit_flutter.svg

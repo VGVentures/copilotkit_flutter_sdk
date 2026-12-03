@@ -60,7 +60,7 @@ representative at an online or offline event.
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
 reported to the community leaders responsible for enforcement through GitHub's
-[private vulnerability reporting](https://github.com/VGVentures/copilotkit_flutter_sdk/security/advisories/new),
+[private vulnerability reporting](https://github.com/VeryGoodOpenSource/copilotkit_flutter_sdk/security/advisories/new),
 or by contacting the maintainers of this repository directly. All complaints
 will be reviewed and investigated promptly and fairly.
 
