@@ -9,15 +9,19 @@ import 'package:a2ui_flutter/basic_catalog.dart' as v1_0;
 import 'package:a2ui_flutter/v0_9/basic_catalog.dart' as v0_9;
 import 'package:collection/collection.dart';
 import 'package:copilotkit/copilotkit.dart';
+import 'package:copilotkit_flutter/src/a2ui/a2ui_action_dispatcher.dart';
 import 'package:copilotkit_flutter/src/a2ui/a2ui_surface_registries.dart';
 import 'package:copilotkit_flutter/src/a2ui/a2ui_surface_registry.dart';
+import 'package:copilotkit_flutter/src/a2ui/models/a2ui_action_status.dart';
 import 'package:copilotkit_flutter/src/a2ui/models/a2ui_operations.dart';
 import 'package:copilotkit_flutter/src/a2ui/models/a2ui_surface_status.dart';
+import 'package:copilotkit_flutter/src/a2ui/models/a2ui_user_action.dart';
 import 'package:copilotkit_flutter/src/a2ui/widgets/a2ui_activity_view.dart';
 import 'package:copilotkit_flutter/src/a2ui/widgets/a2ui_surface_registry_scope.dart';
 import 'package:copilotkit_flutter/src/activities/activities.dart';
 import 'package:copilotkit_flutter/src/agent/agent.dart';
 import 'package:copilotkit_flutter/src/chat/chat.dart';
+import 'package:copilotkit_flutter/src/client/client.dart';
 import 'package:flutter/widgets.dart';
 
 /// Renders the A2UI surfaces of the agent's `a2ui-surface` activities in its
@@ -48,6 +52,13 @@ import 'package:flutter/widgets.dart';
 /// or else the client's open agent whose messages hold it. Errors go to the
 /// registry's [A2uiSurfaceRegistry.errors] and are logged.
 ///
+/// The actions the user takes on a surface, like a button tap, go to the
+/// agent through the nearest [CopilotKit] client: each starts a turn, with
+/// the action as the run's forwarded props and no user message (see
+/// [A2uiActionDispatcher]). A painted surface shows [action] while its
+/// action is pending, failed or dropped. With [reportErrorsToAgent], the
+/// errors go to the agent too, as [A2uiUserAction.errorReport] actions.
+///
 /// The chats below it hide the rows of the A2UI plumbing, [hiddenChatRows].
 class const A2uiActivityRenderer({
   /// The subtree where `a2ui-surface` activities render.
@@ -74,6 +85,19 @@ class const A2uiActivityRenderer({
   /// text.
   final Widget Function(BuildContext context, A2uiSurfaceRejected status)?
   rejected,
+
+  /// Builds the row under a painted surface whose last action is pending,
+  /// failed or dropped, or `null` for a row of text.
+  final Widget Function(BuildContext context, A2uiActionStatus status)? action,
+
+  /// Whether the errors of the surfaces are sent to the agent, as actions
+  /// named [A2uiUserAction.errorName], so it can correct what it sent.
+  ///
+  /// Off by default. Only the errors of what arrives during a turn, and
+  /// those a surface raises while it renders, are reported. They are sent
+  /// in one action once the turn ends, and after one report nothing more is
+  /// reported until the user acts again (see [A2uiSurfaceRegistry.new]).
+  final bool reportErrorsToAgent = false,
 
   super.key,
 }) extends StatefulWidget {
@@ -122,37 +146,61 @@ class const A2uiActivityRenderer({
 }
 
 class _A2uiActivityRendererState extends State<A2uiActivityRenderer> {
-  late A2uiSurfaceRegistries _registries = _createRegistries();
+  /// The client the actions go through, or `null` without one.
+  CopilotKitClient? _client;
 
-  A2uiSurfaceRegistries _createRegistries() => A2uiSurfaceRegistries(
-    catalogs: widget.catalogs ?? A2uiActivityRenderer.basicCatalogs,
-  );
+  /// The registries, created once the client is known.
+  A2uiSurfaceRegistries? _registries;
 
-  @override
-  void didUpdateWidget(A2uiActivityRenderer oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (const ListEquality<CatalogImplementation>().equals(
-      oldWidget.catalogs ?? A2uiActivityRenderer.basicCatalogs,
-      widget.catalogs ?? A2uiActivityRenderer.basicCatalogs,
-    )) {
-      return;
-    }
-    unawaited(_registries.close());
+  A2uiSurfaceRegistries _createRegistries() {
+    final client = _client;
+    return A2uiSurfaceRegistries(
+      catalogs: widget.catalogs ?? A2uiActivityRenderer.basicCatalogs,
+      dispatcher: client == null ? null : A2uiActionDispatcher(client: client),
+      reportsErrors: widget.reportErrorsToAgent,
+    );
+  }
+
+  void _recreateRegistries() {
+    unawaited(_registries?.close());
     _registries = _createRegistries();
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final client = CopilotKit.maybeOf(context);
+    if (_registries != null && client == _client) return;
+    _client = client;
+    _recreateRegistries();
+  }
+
+  @override
+  void didUpdateWidget(A2uiActivityRenderer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.reportErrorsToAgent == oldWidget.reportErrorsToAgent &&
+        const ListEquality<CatalogImplementation>().equals(
+          oldWidget.catalogs ?? A2uiActivityRenderer.basicCatalogs,
+          widget.catalogs ?? A2uiActivityRenderer.basicCatalogs,
+        )) {
+      return;
+    }
+    _recreateRegistries();
+  }
+
+  @override
   void dispose() {
-    unawaited(_registries.close());
+    unawaited(_registries?.close());
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => A2uiSurfaceRegistryScope(
-    registries: _registries,
+    registries: _registries!,
     building: widget.building,
     failed: widget.failed,
     rejected: widget.rejected,
+    action: widget.action,
     child: ChatRowFilterScope(
       filter: A2uiActivityRenderer.hiddenChatRows,
       child: ActivityRenderer(

@@ -1,11 +1,20 @@
+import 'dart:async';
+
 import 'package:a2ui_core/a2ui_core.dart';
 import 'package:a2ui_flutter/a2ui_flutter.dart';
 import 'package:a2ui_flutter/v0_9/basic_catalog.dart' as v0_9;
 import 'package:copilotkit_flutter/copilotkit_flutter.dart';
+import 'package:copilotkit_flutter/src/a2ui/a2ui_surface_registries.dart';
+import 'package:copilotkit_flutter/src/a2ui/widgets/a2ui_surface_registry_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 
 import '../../../helpers/a2ui_fixtures.dart';
+
+class _MockA2uiActionDispatcher extends Mock implements A2uiActionDispatcher;
+
+class _FakeCopilotAgent extends Fake implements CopilotAgent;
 
 void main() {
   group(A2uiSurfaceView, () {
@@ -299,6 +308,133 @@ void main() {
       expect(find.text('Cusco'), findsNothing);
       expect(find.text('Puno'), findsOneWidget);
       expect(built, ['Arequipa']);
+    });
+
+    group('with an action', () {
+      late _MockA2uiActionDispatcher dispatcher;
+      late Completer<A2uiActionStatus?> turn;
+      late A2uiSurfaceRegistries registries;
+
+      setUpAll(() {
+        registerFallbackValue(_FakeCopilotAgent());
+        registerFallbackValue(
+          A2uiUserAction(name: 'fallback', timestamp: DateTime.utc(2026)),
+        );
+      });
+
+      setUp(() {
+        dispatcher = _MockA2uiActionDispatcher();
+        // Each test creates its completer, in the zone of the test.
+        when(() => dispatcher(any(), any())).thenAnswer((_) => turn.future);
+        registries = A2uiSurfaceRegistries(
+          catalogs: A2uiActivityRenderer.basicCatalogs,
+          dispatcher: dispatcher,
+        );
+        agent.setMessages([
+          loadA2uiActivities('a2ui_action_round_trip_0_0_16')[1],
+        ]);
+      });
+
+      tearDown(() => registries.close());
+
+      Widget scoped(
+        Widget view, {
+        Widget Function(BuildContext, A2uiActionStatus)? action,
+      }) => MaterialApp(
+        home: Scaffold(
+          body: A2uiSurfaceRegistryScope(
+            registries: registries,
+            action: action,
+            child: view,
+          ),
+        ),
+      );
+
+      A2uiUserAction sentAction() =>
+          verify(() => dispatcher(agent, captureAny())).captured.single
+              as A2uiUserAction;
+
+      testWidgets('shows a row while it is pending, then none', (tester) async {
+        turn = Completer();
+        await tester.pumpWidget(
+          scoped(A2uiSurfaceView(surfaceId: 'items', agent: agent)),
+        );
+
+        await tester.tap(find.text('Refresh'));
+        await tester.pump();
+        expect(find.text('Sending…'), findsOneWidget);
+
+        turn.complete(null);
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('Sending…'), findsNothing);
+        expect(find.text('Plant'), findsOneWidget);
+      });
+
+      testWidgets('shows a live row when it failed or was dropped', (
+        tester,
+      ) async {
+        turn = Completer();
+        await tester.pumpWidget(
+          scoped(A2uiSurfaceView(surfaceId: 'items', agent: agent)),
+        );
+
+        await tester.tap(find.text('Refresh'));
+        await tester.pump();
+        turn.complete(A2uiActionFailed(action: sentAction(), error: 'boom'));
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('The action failed. Try again.'), findsOneWidget);
+        expect(
+          tester.getSemantics(find.text('The action failed. Try again.')),
+          isSemantics(
+            isLiveRegion: true,
+            label: 'The action failed. Try again.',
+          ),
+        );
+
+        clearInteractions(dispatcher);
+        turn = Completer();
+        await tester.tap(find.text('Refresh'));
+        await tester.pump();
+        turn.complete(A2uiActionDropped(action: sentAction()));
+        await tester.pump();
+        await tester.pump();
+
+        expect(
+          find.text('The assistant is busy. Try again when it is done.'),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('builds the row with its own builder first, then the '
+          'scope one', (tester) async {
+        turn = Completer();
+        await tester.pumpWidget(
+          scoped(
+            Column(
+              children: [
+                A2uiSurfaceView(
+                  surfaceId: 'items',
+                  agent: agent,
+                  action: (context, status) =>
+                      Text('own ${status.action.name}'),
+                ),
+                A2uiSurfaceView(surfaceId: 'items', agent: agent),
+              ],
+            ),
+            action: (context, status) => const Text('scope'),
+          ),
+        );
+
+        await tester.tap(find.text('Refresh').first);
+        await tester.pump();
+
+        expect(find.text('own refresh_item'), findsOneWidget);
+        expect(find.text('scope'), findsOneWidget);
+        turn.complete(null);
+        await tester.pump();
+      });
     });
   });
 }

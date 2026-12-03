@@ -98,6 +98,8 @@ void main() {
           const SizedBox();
       Widget rejected(BuildContext context, A2uiSurfaceRejected status) =>
           const SizedBox();
+      Widget action(BuildContext context, A2uiActionStatus status) =>
+          const SizedBox();
 
       await tester.pumpWidget(
         CopilotKit.value(
@@ -107,6 +109,8 @@ void main() {
             building: building,
             failed: failed,
             rejected: rejected,
+            action: action,
+            reportErrorsToAgent: true,
             child: const SizedBox(),
           ),
         ),
@@ -118,6 +122,8 @@ void main() {
       expect(renderer.building, same(building));
       expect(renderer.failed, same(failed));
       expect(renderer.rejected, same(rejected));
+      expect(renderer.action, same(action));
+      expect(renderer.reportErrorsToAgent, isTrue);
     });
 
     testWidgets('updates the schema when the protocol changes', (tester) async {

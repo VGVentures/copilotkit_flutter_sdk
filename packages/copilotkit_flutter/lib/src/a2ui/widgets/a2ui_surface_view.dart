@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:a2ui_core/a2ui_core.dart';
 import 'package:a2ui_flutter/a2ui_flutter.dart';
 import 'package:copilotkit/copilotkit.dart';
+import 'package:copilotkit_flutter/src/a2ui/models/a2ui_action_status.dart';
 import 'package:copilotkit_flutter/src/a2ui/models/a2ui_surface_status.dart';
 import 'package:copilotkit_flutter/src/a2ui/widgets/a2ui_surface_registry_scope.dart';
 import 'package:copilotkit_flutter/src/a2ui/widgets/a2ui_surfaces_builder.dart';
@@ -26,6 +27,10 @@ import 'package:flutter/widgets.dart';
 ///   [building].
 /// - When it is [A2uiSurfaceFailed], it shows [failed], and when it is
 ///   [A2uiSurfaceRejected], [rejected].
+/// - Under a painted surface, while the last action the user took on it is
+///   pending, or after it failed or was dropped (see
+///   [A2uiSurfaceRegistry.actionStatuses]), it shows [action]. The surface
+///   ignores other actions while one is pending.
 /// - While the thread has neither a surface nor a status [surfaceId], for
 ///   example before the agent creates it or after it is deleted, it shows
 ///   [placeholder].
@@ -70,6 +75,11 @@ class const A2uiSurfaceView({
   final Widget Function(BuildContext context, A2uiSurfaceRejected status)?
   rejected,
 
+  /// Builds the row shown under the painted surface while its last action
+  /// is [A2uiActionPending], or after it is [A2uiActionFailed] or
+  /// [A2uiActionDropped].
+  final Widget Function(BuildContext context, A2uiActionStatus status)? action,
+
   super.key,
 }) extends StatefulWidget {
   /// Creates a view of the surface [surfaceId].
@@ -101,7 +111,17 @@ class _A2uiSurfaceViewState extends State<A2uiSurfaceView> {
       registry: registry,
       builder: (context, surfaces) {
         if (surfaces[widget.surfaceId] case final entry?) {
-          return _viewOf(entry.surface);
+          final status = registry.actionStatuses[widget.surfaceId];
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _viewOf(entry.surface),
+              if (status != null)
+                (widget.action ?? scope.action)?.call(context, status) ??
+                    _A2uiActionRow(status),
+            ],
+          );
         }
         return switch (registry.statuses[widget.surfaceId]) {
           final A2uiSurfaceFailed status =>
@@ -125,6 +145,22 @@ class const _A2uiStatusRow(final String text) extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       Padding(padding: const EdgeInsets.all(8), child: Text(text));
+}
+
+/// The default row under a surface whose last action is pending, failed or
+/// dropped, which announces a failed or dropped action as it appears.
+class const _A2uiActionRow(final A2uiActionStatus status)
+    extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: status is! A2uiActionPending,
+    child: _A2uiStatusRow(switch (status) {
+      A2uiActionPending() => 'Sending…',
+      A2uiActionFailed() => 'The action failed. Try again.',
+      A2uiActionDropped() =>
+        'The assistant is busy. Try again when it is done.',
+    }),
+  );
 }
 
 /// The default row of a surface that is building or retrying, which

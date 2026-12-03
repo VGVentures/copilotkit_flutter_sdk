@@ -41,6 +41,16 @@ void main() {
         ),
         isTrue,
       );
+      expect(
+        scope.updateShouldNotify(
+          A2uiSurfaceRegistryScope(
+            registries: first,
+            action: (context, status) => const SizedBox(),
+            child: const SizedBox(),
+          ),
+        ),
+        isTrue,
+      );
     });
 
     testWidgets('returns null without a scope', (tester) async {

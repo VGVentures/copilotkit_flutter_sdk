@@ -5,7 +5,7 @@ import 'package:copilotkit_flutter/src/a2ui/models/a2ui_surface_entry.dart';
 import 'package:flutter/widgets.dart';
 
 /// Builds a widget from the surfaces of [registry], and builds it again
-/// every time they or their statuses change.
+/// every time they, their statuses or their action statuses change.
 class A2uiSurfacesBuilder extends StatefulWidget {
   /// Creates a widget built from the surfaces of [registry] with [builder].
   const new({required this.registry, required this.builder, super.key});
@@ -16,7 +16,8 @@ class A2uiSurfacesBuilder extends StatefulWidget {
   /// Builds the widget from the surfaces, by surface id.
   ///
   /// Read their statuses from the registry's
-  /// [A2uiSurfaceRegistry.statuses].
+  /// [A2uiSurfaceRegistry.statuses], and the statuses of their actions from
+  /// [A2uiSurfaceRegistry.actionStatuses].
   final Widget Function(
     BuildContext context,
     Map<String, A2uiSurfaceEntry> surfaces,
@@ -39,6 +40,7 @@ class _A2uiSurfacesBuilderState extends State<A2uiSurfacesBuilder> {
   List<StreamSubscription<Object?>> _listen() => [
     widget.registry.stream.listen((_) => setState(() {})),
     widget.registry.statusChanges.listen((_) => setState(() {})),
+    widget.registry.actionStatusChanges.listen((_) => setState(() {})),
   ];
 
   void _cancel() {

@@ -2,17 +2,34 @@ environment:
   flutter: >=3.47.0
   sdk: ^3.13.0
 package:copilotkit_flutter/copilotkit_flutter.dart:
+  A2uiActionDispatcher (class extends Object):
+    new (const constructor: A2uiActionDispatcher Function({required CopilotKitClient client}))
+    call (method: Future<A2uiActionStatus?> Function(CopilotAgent, A2uiUserAction))
+  A2uiActionDropped (class extends A2uiActionStatus, final):
+    new (const constructor: A2uiActionDropped Function({required A2uiUserAction action}))
+    props (getter: List<Object?>)
+  A2uiActionFailed (class extends A2uiActionStatus, final):
+    new (const constructor: A2uiActionFailed Function({required A2uiUserAction action, required Object error}))
+    error (getter: Object)
+    props (getter: List<Object?>)
+  A2uiActionPending (class extends A2uiActionStatus, final):
+    new (const constructor: A2uiActionPending Function({required A2uiUserAction action}))
+    props (getter: List<Object?>)
+  A2uiActionStatus (class extends Equatable, sealed (immediate subtypes: A2uiActionDropped, A2uiActionFailed, A2uiActionPending)):
+    action (getter: A2uiUserAction)
   A2uiActivityRenderer (class extends StatefulWidget):
     activityType (static const getter: String)
     basicCatalogs (static getter: List<Catalog<ComponentImplementation, FunctionImplementation>>)
     hiddenChatRows (static const getter: ChatRowFilter)
     maybeOf (static method: A2uiSurfaceRegistry? Function(BuildContext, {CopilotAgent? agent}))
-    new (const constructor: A2uiActivityRenderer Function({Widget Function(BuildContext, A2uiSurfaceStatus)? building, List<Catalog<ComponentImplementation, FunctionImplementation>>? catalogs, required Widget child, Widget Function(BuildContext, A2uiSurfaceFailed)? failed, Key? key, Widget Function(BuildContext, A2uiSurfaceRejected)? rejected}))
+    new (const constructor: A2uiActivityRenderer Function({Widget Function(BuildContext, A2uiActionStatus)? action, Widget Function(BuildContext, A2uiSurfaceStatus)? building, List<Catalog<ComponentImplementation, FunctionImplementation>>? catalogs, required Widget child, Widget Function(BuildContext, A2uiSurfaceFailed)? failed, Key? key, Widget Function(BuildContext, A2uiSurfaceRejected)? rejected, bool reportErrorsToAgent}))
+    action (getter: Widget Function(BuildContext, A2uiActionStatus)?)
     building (getter: Widget Function(BuildContext, A2uiSurfaceStatus)?)
     catalogs (getter: List<Catalog<ComponentImplementation, FunctionImplementation>>?)
     child (getter: Widget)
     failed (getter: Widget Function(BuildContext, A2uiSurfaceFailed)?)
     rejected (getter: Widget Function(BuildContext, A2uiSurfaceRejected)?)
+    reportErrorsToAgent (getter: bool)
     createState (method: State<A2uiActivityRenderer> Function())
   A2uiCatalogSchema (class extends Equatable):
     catalogAvailableProperty (static const getter: String)
@@ -56,6 +73,7 @@ package:copilotkit_flutter/copilotkit_flutter.dart:
     props (getter: List<Object?>)
     stackTrace (getter: StackTrace?)
     surfaceId (getter: String?)
+    toJson (method: Map<String, Object?> Function())
   A2uiSurfaceFailed (class extends A2uiSurfaceStatus, final):
     defaultError (static const getter: String)
     new (const constructor: A2uiSurfaceFailed Function({required String error, List<A2uiIssue> errors, required String messageId}))
@@ -67,7 +85,9 @@ package:copilotkit_flutter/copilotkit_flutter.dart:
     isStale (getter: bool)
     props (getter: List<Object?>)
   A2uiSurfaceRegistry (class extends Object):
-    new (constructor: A2uiSurfaceRegistry Function({required CopilotAgent agent, required List<Catalog<ComponentImplementation, FunctionImplementation>> catalogs, void Function(A2uiSurfaceError)? onError}))
+    new (constructor: A2uiSurfaceRegistry Function({required CopilotAgent agent, required List<Catalog<ComponentImplementation, FunctionImplementation>> catalogs, A2uiActionDispatcher? dispatcher, void Function(A2uiSurfaceError)? onError, bool reportsErrors}))
+    actionStatusChanges (getter: Stream<Map<String, A2uiActionStatus>>)
+    actionStatuses (getter: Map<String, A2uiActionStatus>)
     errors (getter: Stream<A2uiSurfaceError>)
     isClosed (getter: bool)
     statusChanges (getter: Stream<Map<String, A2uiSurfaceStatus>>)
@@ -92,7 +112,8 @@ package:copilotkit_flutter/copilotkit_flutter.dart:
     fromJson (constructor: A2uiSurfaceStatus Function(Map<String, Object?>, {required String messageId}))
     messageId (getter: String)
   A2uiSurfaceView (class extends StatefulWidget):
-    new (const constructor: A2uiSurfaceView Function({CopilotAgent? agent, Widget Function(BuildContext, A2uiSurfaceStatus)? building, Widget Function(BuildContext, A2uiSurfaceFailed)? failed, Key? key, Widget placeholder, Widget Function(BuildContext, A2uiSurfaceRejected)? rejected, required String surfaceId}))
+    new (const constructor: A2uiSurfaceView Function({Widget Function(BuildContext, A2uiActionStatus)? action, CopilotAgent? agent, Widget Function(BuildContext, A2uiSurfaceStatus)? building, Widget Function(BuildContext, A2uiSurfaceFailed)? failed, Key? key, Widget placeholder, Widget Function(BuildContext, A2uiSurfaceRejected)? rejected, required String surfaceId}))
+    action (getter: Widget Function(BuildContext, A2uiActionStatus)?)
     agent (getter: CopilotAgent?)
     building (getter: Widget Function(BuildContext, A2uiSurfaceStatus)?)
     failed (getter: Widget Function(BuildContext, A2uiSurfaceFailed)?)
@@ -100,6 +121,23 @@ package:copilotkit_flutter/copilotkit_flutter.dart:
     rejected (getter: Widget Function(BuildContext, A2uiSurfaceRejected)?)
     surfaceId (getter: String)
     createState (method: State<A2uiSurfaceView> Function())
+  A2uiUserAction (class extends Equatable):
+    errorName (static const getter: String)
+    forwardedProp (static const getter: String)
+    new (const constructor: A2uiUserAction Function({String? catalogId, Map<String, Object?> context, Map<String, Object?>? metadata, required String name, String? sourceComponentId, String? surfaceId, required DateTime timestamp, String? userMessage}))
+    errorReport (constructor: A2uiUserAction Function(List<A2uiSurfaceError>, {required DateTime timestamp}))
+    fromRendererAction (constructor: A2uiUserAction Function(A2uiRendererAction))
+    catalogId (getter: String?)
+    context (getter: Map<String, Object?>)
+    forwardedProps (getter: Map<String, Object?>)
+    metadata (getter: Map<String, Object?>?)
+    name (getter: String)
+    props (getter: List<Object?>)
+    sourceComponentId (getter: String?)
+    surfaceId (getter: String?)
+    timestamp (getter: DateTime)
+    userMessage (getter: String?)
+    toJson (method: Map<String, Object?> Function())
   ActivityMessage (class extends Message@1, final):
     new (const constructor: ActivityMessage Function({required String activityType, required Map<String, Object?> content, required String id}))
     activityType (getter: String)
@@ -194,13 +232,15 @@ package:copilotkit_flutter/copilotkit_flutter.dart:
     accepts (method: bool Function(Map<String, Object?>), internal)
     tryDecode (method: T? Function(Map<String, Object?>))
   CopilotA2ui (class extends StatefulWidget):
-    new (const constructor: CopilotA2ui Function({Widget Function(BuildContext, A2uiSurfaceStatus)? building, List<Catalog<ComponentImplementation, FunctionImplementation>>? catalogs, required Widget child, Widget Function(BuildContext, A2uiSurfaceFailed)? failed, Key? key, required A2uiProtocol protocol, Widget Function(BuildContext, A2uiSurfaceRejected)? rejected}))
+    new (const constructor: CopilotA2ui Function({Widget Function(BuildContext, A2uiActionStatus)? action, Widget Function(BuildContext, A2uiSurfaceStatus)? building, List<Catalog<ComponentImplementation, FunctionImplementation>>? catalogs, required Widget child, Widget Function(BuildContext, A2uiSurfaceFailed)? failed, Key? key, required A2uiProtocol protocol, Widget Function(BuildContext, A2uiSurfaceRejected)? rejected, bool reportErrorsToAgent}))
+    action (getter: Widget Function(BuildContext, A2uiActionStatus)?)
     building (getter: Widget Function(BuildContext, A2uiSurfaceStatus)?)
     catalogs (getter: List<Catalog<ComponentImplementation, FunctionImplementation>>?)
     child (getter: Widget)
     failed (getter: Widget Function(BuildContext, A2uiSurfaceFailed)?)
     protocol (getter: A2uiProtocol)
     rejected (getter: Widget Function(BuildContext, A2uiSurfaceRejected)?)
+    reportErrorsToAgent (getter: bool)
     createState (method: State<CopilotA2ui> Function())
   CopilotAction (class extends StatefulWidget):
     new (const constructor: CopilotAction Function({required Widget child, Key? key, required String name}))
@@ -816,6 +856,8 @@ package:a2ui_core/src/core/catalog.dart:
   ComponentApi (referenced)
   FunctionApi (referenced)
   FunctionImplementation (referenced)
+package:a2ui_core/src/core/messages.dart:
+  A2uiRendererAction (referenced)
 package:a2ui_core/src/core/surface_model.dart:
   SurfaceModel (referenced)
 package:a2ui_core/src/primitives/errors.dart:

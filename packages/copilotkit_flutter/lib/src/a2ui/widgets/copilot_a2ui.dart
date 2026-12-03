@@ -1,6 +1,7 @@
 import 'package:a2ui_flutter/a2ui_flutter.dart';
 import 'package:collection/collection.dart';
 import 'package:copilotkit/copilotkit.dart';
+import 'package:copilotkit_flutter/src/a2ui/models/a2ui_action_status.dart';
 import 'package:copilotkit_flutter/src/a2ui/models/a2ui_catalog_schema.dart';
 import 'package:copilotkit_flutter/src/a2ui/models/a2ui_protocol.dart';
 import 'package:copilotkit_flutter/src/a2ui/models/a2ui_surface_status.dart';
@@ -19,7 +20,8 @@ import 'package:flutter/widgets.dart';
 /// runtime turns its A2UI middleware on, gives the agent its `render_a2ui`
 /// tool, and stamps the advertised catalog's id on the surfaces it creates.
 /// It removes both on dispose. Below it, an [A2uiActivityRenderer] with the
-/// same [catalogs] renders the `a2ui-surface` activities:
+/// same [catalogs] renders the `a2ui-surface` activities, and sends the
+/// actions the user takes on them to the agent:
 ///
 /// ```dart
 /// CopilotA2ui(
@@ -64,6 +66,14 @@ class const CopilotA2ui({
   /// [A2uiActivityRenderer.rejected] does.
   final Widget Function(BuildContext context, A2uiSurfaceRejected status)?
   rejected,
+
+  /// Builds the row under a surface whose last action is pending, failed
+  /// or dropped, as [A2uiActivityRenderer.action] does.
+  final Widget Function(BuildContext context, A2uiActionStatus status)? action,
+
+  /// Whether the errors of the surfaces are sent to the agent, as
+  /// [A2uiActivityRenderer.reportErrorsToAgent] says. Off by default.
+  final bool reportErrorsToAgent = false,
 
   super.key,
 }) extends StatefulWidget {
@@ -126,6 +136,8 @@ class _CopilotA2uiState extends State<CopilotA2ui> {
       building: widget.building,
       failed: widget.failed,
       rejected: widget.rejected,
+      action: widget.action,
+      reportErrorsToAgent: widget.reportErrorsToAgent,
       child: widget.child,
     ),
   );
