@@ -267,9 +267,9 @@ release-please starts from those tags.
   changelog and merges it. release-please then tags the merge commit as
   `<package>-v<version>`, for example `copilotkit-v0.1.1`, and creates a
   GitHub release. release-please never merges its own pull requests.
-- **Publishing is not wired up yet.** The packages are `publish_to: none`,
-  and nothing is published to pub.dev. The first release is uploaded by
-  hand. After it, a tag will publish its package (#241).
+- **Publishing is not wired up yet.** The first release is uploaded to
+  pub.dev by hand, `copilotkit` before `copilotkit_flutter`. After it, a
+  tag will publish its package (#241).
 
 ### Versions
 
