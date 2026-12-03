@@ -332,7 +332,7 @@ void main() {
         );
         expect(
           live.state.messages.whereType<ActivityMessage>().map((m) => m.id),
-          ['a2ui-surface-call-1', 'a2ui-surface-cities-call-2'],
+          ['a2ui-surface-call-1', 'a2ui-surface-call-2'],
         );
       });
 

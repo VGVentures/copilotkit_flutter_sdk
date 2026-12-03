@@ -1,0 +1,12 @@
+{
+  "name": "copilotkit-flutter-example-runtime-1-91",
+  "private": true,
+  "description": "Copilot Runtime 1.91 (A2UI middleware 0.0.16), installed only to record the A2UI wire fixtures. See \"Re-recording A2UI fixtures\" in CONTRIBUTING.md.",
+  "type": "module",
+  "dependencies": {
+    "@copilotkit/runtime": "1.91.0"
+  },
+  "allowScripts": {
+    "@scarf/scarf": false
+  }
+}

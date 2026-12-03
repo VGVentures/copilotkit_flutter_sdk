@@ -171,6 +171,47 @@ COPILOTKIT_LIVE_RUNTIME_URL=http://localhost:8200/api/copilotkit \
   dart run test/live_test.dart
 ```
 
+#### Re-recording A2UI fixtures
+
+The fixtures in `packages/copilotkit/test/fixtures/a2ui/<runtime version>/`
+are real traffic from the Copilot Runtime and its A2UI middleware, one file
+per case. `example/tool/runtime/record-a2ui.ts` records them. It needs no
+model and no API key: each case runs a scripted AG-UI agent that emits the
+same tool calls on every run, so the middleware's validation, retries,
+statuses and activities are the runtime's own. Re-record after you bump the
+runtime the example pins, or when you add a case.
+
+The example runtime pins `@copilotkit/runtime` 1.79.0, and
+`example/tool/runtime-1.91` pins 1.91.0. Record each version with its own
+install:
+
+```sh
+cd example/tool/runtime
+npm ci
+npm run record:a2ui
+
+cd ../runtime-1.91
+npm ci
+cd ../runtime
+npm run record:a2ui -- --runtime-dir ../runtime-1.91
+```
+
+Pass `--case <name>` to record one case. The recorder starts the runtime
+on a free local port for each case and posts the requests the Flutter
+client sends. Each file starts with a `{"fixture": {...}}` header (the
+runtime and middleware versions and what the case does), then the
+runtime's `{"info": {...}}`, then for each request a
+`{"request": {"route", "body"}}` line followed by the events it streamed.
+
+To keep the diffs to what the runtime changed, the recorder rewrites every
+UUID to `uuid-<n>`, numbered by first appearance in the file, and drops the
+`timestamp` of every event. Thread, run, message and tool call ids come
+from the script, so the same runtime records the same bytes. Read the diff:
+a change in a recorded shape is a change the client must handle, and
+`packages/copilotkit/test/fixtures_test.dart` and
+`packages/copilotkit_flutter/test/a2ui_recorded_fixtures_test.dart` replay
+every file.
+
 ### Step 6: Commit your changes
 
 Stage the changes that belong together and commit them with a message in
