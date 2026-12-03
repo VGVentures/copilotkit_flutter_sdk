@@ -243,7 +243,13 @@ by `test/src/tools/models/tool_call_view_test.dart`. Tests of a package as a
 whole sit at the top of `test/`, outside the mirror: `test/api_test.dart`
 checks the public API against the package's `api.txt` (the summary of what
 its library exports, from `package:api_summary`), and
-`test/fixtures_test.dart` checks the wire fixtures. `copilotkit`'s
+`test/fixtures_test.dart` checks the wire fixtures. The A2UI fixtures
+recorded from real runtimes, in `copilotkit`'s `test/fixtures/a2ui/`, are
+also replayed end to end by `copilotkit_flutter`'s
+`test/a2ui_recorded_fixtures_test.dart`: an HTTP client from
+`package:http/testing` answers the SDK's requests with the recorded
+streams, so the transport, the SSE decoder, the agent's event mapper, the
+surface registry and the widgets all run. `copilotkit`'s
 `test/live_test.dart` runs against a real runtime and is skipped unless
 `COPILOTKIT_LIVE_RUNTIME_URL` is set, so it never runs on CI
 ([ADR 0015](adr/0015-live-tests-behind-a-flag.md)).

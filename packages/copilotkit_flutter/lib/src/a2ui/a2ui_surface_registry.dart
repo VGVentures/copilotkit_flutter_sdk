@@ -463,6 +463,11 @@ class A2uiSurfaceRegistry {
       _processing = false;
     }
     if (rejected != null) {
+      // A surface these operations created holds no tree that applied:
+      // drop it, so it is rejected rather than ready and blank.
+      if (existing == null && surfaceId != null) {
+        processor.model.deleteSurface(surfaceId);
+      }
       final message = rejected.message;
       _echoes.add(message);
       scheduleMicrotask(() => _echoes.remove(message));

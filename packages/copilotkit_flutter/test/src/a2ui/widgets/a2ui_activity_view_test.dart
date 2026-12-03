@@ -196,7 +196,7 @@ void main() {
       );
       expect(
         find.descendant(
-          of: find.byKey(const ValueKey('a2ui-surface-cities-call-2')),
+          of: find.byKey(const ValueKey('a2ui-surface-call-2')),
           matching: find.byType(A2uiSurface),
         ),
         findsNothing,

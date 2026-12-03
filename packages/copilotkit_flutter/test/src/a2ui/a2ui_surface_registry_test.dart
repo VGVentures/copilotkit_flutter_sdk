@@ -139,7 +139,7 @@ void main() {
       expect(entry.surface.dataModel.get('/items/1/name'), 'Arequipa');
       expect(entry.surface.dataModel.get('/items/0/name'), 'Lima');
       expect(entry.ownerMessageId, 'a2ui-surface-call-1');
-      expect(entry.lastUpdatedMessageId, 'a2ui-surface-cities-call-2');
+      expect(entry.lastUpdatedMessageId, 'a2ui-surface-call-2');
       expect(entry.isSuperseded, isFalse);
       expect(errors, isEmpty);
     });
@@ -541,13 +541,13 @@ void main() {
         expect(
           registry.statuses['cities'],
           const A2uiSurfaceReady(
-            messageId: 'a2ui-surface-cities-call-2',
+            messageId: 'a2ui-surface-call-2',
             isStale: true,
           ),
         );
-        expect(errors.single.messageId, 'a2ui-surface-cities-call-2');
+        expect(errors.single.messageId, 'a2ui-surface-call-2');
         expect(errors.single.surfaceId, 'cities');
-        expect(registry.idsShownAt('a2ui-surface-cities-call-2'), isEmpty);
+        expect(registry.idsShownAt('a2ui-surface-call-2'), isEmpty);
 
         await replay(conversations.skip(turn).toList());
 
@@ -555,7 +555,7 @@ void main() {
         expect(entry.surface.dataModel.get('/items/1/name'), 'Arequipa');
         expect(
           registry.statuses['cities'],
-          const A2uiSurfaceReady(messageId: 'a2ui-surface-cities-call-3'),
+          const A2uiSurfaceReady(messageId: 'a2ui-surface-call-3'),
         );
         expect(errors, hasLength(1));
       });
@@ -573,6 +573,44 @@ void main() {
         );
         expect(registry.idsShownAt('a2ui-surface-call-1'), ['trip']);
         expect(errors.single.error, isA<A2uiCatalogError>());
+      });
+
+      test('reject a new surface whose components fail, rather than show it '
+          'blank', () async {
+        agent.setMessages([
+          _activity('a2ui-surface-run-1-render', const [
+            {
+              'version': 'v0.9',
+              'createSurface': {
+                'surfaceId': 'picks',
+                'catalogId':
+                    'https://a2ui.org/specification/v0_9/basic_catalog.json',
+              },
+            },
+            {
+              'version': 'v0.9',
+              'updateComponents': {
+                'surfaceId': 'picks',
+                'components': [
+                  {'id': 'root', 'component': 'Carousel'},
+                ],
+              },
+            },
+          ]),
+        ]);
+        await pumpEventQueue();
+
+        expect(registry.surfaces, isEmpty);
+        expect(
+          registry.statuses['picks'],
+          isA<A2uiSurfaceRejected>().having(
+            (s) => s.messageId,
+            'messageId',
+            'a2ui-surface-run-1-render',
+          ),
+        );
+        expect(registry.idsShownAt('a2ui-surface-run-1-render'), ['picks']);
+        expect(errors.single.surfaceId, 'picks');
       });
 
       test('mark a painted surface stale when its activity goes back to a '
