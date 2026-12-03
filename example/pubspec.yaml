@@ -15,7 +15,7 @@ dependencies:
   equatable: ">=2.1.0 <4.0.0"
   flutter:
     sdk: flutter
-  flutter_bloc: ^9.1.1
+  flutter_bloc: ^9.1.2
   gpt_markdown: ^1.4.1
   json_annotation: ^4.12.0
   shared_preferences: ^2.5.6
