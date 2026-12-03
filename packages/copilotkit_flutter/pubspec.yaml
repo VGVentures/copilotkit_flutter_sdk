@@ -18,7 +18,7 @@ resolution: workspace
 
 dependencies:
   ack: ^1.7.0
-  bloc: ^9.2.1
+  bloc: ^9.2.2
   bloc_concurrency: ^0.3.0
   collection: ^1.19.1
   copilotkit: ^0.1.0
