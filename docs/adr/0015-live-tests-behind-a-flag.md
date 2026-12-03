@@ -5,8 +5,8 @@
 ## Context
 
 This is item E6 of the comparison with another Dart SDK
-([#154](https://github.com/VGVentures/copilotkit_flutter_sdk/pull/154)),
-tracked in [#166](https://github.com/VGVentures/copilotkit_flutter_sdk/issues/166).
+([#154](https://github.com/VeryGoodOpenSource/copilotkit_flutter_sdk/pull/154)),
+tracked in [#166](https://github.com/VeryGoodOpenSource/copilotkit_flutter_sdk/issues/166).
 
 Every test of `copilotkit` runs against fakes and fixtures. The fixtures are
 recorded from a runtime, but nothing checks that the runtime still sends what

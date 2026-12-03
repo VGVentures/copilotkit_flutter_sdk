@@ -11,7 +11,7 @@ Please do not report security vulnerabilities in a public issue, discussion, or
 pull request.
 
 Report them privately through GitHub's
-[private vulnerability reporting](https://github.com/VGVentures/copilotkit_flutter_sdk/security/advisories/new).
+[private vulnerability reporting](https://github.com/VeryGoodOpenSource/copilotkit_flutter_sdk/security/advisories/new).
 Include:
 
 - A description of the vulnerability and its impact.

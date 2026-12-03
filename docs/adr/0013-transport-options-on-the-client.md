@@ -5,8 +5,8 @@
 ## Context
 
 This is item E4 of the comparison with another Dart SDK
-([#154](https://github.com/VGVentures/copilotkit_flutter_sdk/pull/154)),
-tracked in [#164](https://github.com/VGVentures/copilotkit_flutter_sdk/issues/164).
+([#154](https://github.com/VeryGoodOpenSource/copilotkit_flutter_sdk/pull/154)),
+tracked in [#164](https://github.com/VeryGoodOpenSource/copilotkit_flutter_sdk/issues/164).
 [ADR 0011](0011-typed-error-family.md) leaves one question to it: whether a
 skipped event is a variant of the error family or a type of its own.
 

@@ -13,14 +13,14 @@ the SDK and that nobody is already working on it.
 
 ## Found a bug?
 
-Open an [issue](https://github.com/VGVentures/copilotkit_flutter_sdk/issues/new)
+Open an [issue](https://github.com/VeryGoodOpenSource/copilotkit_flutter_sdk/issues/new)
 that describes what you did, what you expected, and what happened instead.
 Include the Flutter version, the platform, and a log or a stack trace if you
 have one. A pull request with a fix is even better.
 
 ## Missing a feature?
 
-Open an [issue](https://github.com/VGVentures/copilotkit_flutter_sdk/issues/new)
+Open an [issue](https://github.com/VeryGoodOpenSource/copilotkit_flutter_sdk/issues/new)
 that describes the feature and the problem it solves. If it's a feature of
 another CopilotKit SDK, link to its docs.
 
@@ -47,7 +47,7 @@ request.
 Clone the repository and open its root folder:
 
 ```sh
-git clone https://github.com/VGVentures/copilotkit_flutter_sdk.git
+git clone https://github.com/VeryGoodOpenSource/copilotkit_flutter_sdk.git
 cd copilotkit_flutter_sdk
 ```
 
@@ -310,5 +310,5 @@ maintainer creates:
 
 ## Need help?
 
-Open an [issue](https://github.com/VGVentures/copilotkit_flutter_sdk/issues)
+Open an [issue](https://github.com/VeryGoodOpenSource/copilotkit_flutter_sdk/issues)
 with your question, or ask the maintainers in your pull request.
